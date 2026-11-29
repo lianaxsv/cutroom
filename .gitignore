@@ -5,3 +5,10 @@ node_modules/
 dist/
 .DS_Store
 .env
+
+# iOS
+ios/Local.xcconfig
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
