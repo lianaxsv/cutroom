@@ -5,6 +5,15 @@ from real_editor import render, probe, analyze, detect_silences, import_job, JOB
 from unittest.mock import patch
 
 class RenderTest(unittest.TestCase):
+    def test_many_short_intervals_render_without_buffering_entire_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'source.mp4'; output=Path(d)/'many.mp4'
+            subprocess.run(['ffmpeg','-y','-f','lavfi','-i','testsrc2=size=160x240:rate=30:duration=8','-f','lavfi','-i','sine=frequency=440:duration=8','-c:v','libx264','-c:a','aac','-shortest',str(source)],check=True,capture_output=True)
+            clips=[[i*.3,i*.3+.2,1] for i in reversed(range(24))]
+            render(source,output,clips); info=probe(output)
+            self.assertAlmostEqual(float(info['format']['duration']),4.8,delta=.25)
+            for stream in info['streams']: self.assertAlmostEqual(float(stream['duration']),4.8,delta=.25)
+            subprocess.run(['ffmpeg','-v','error','-i',str(output),'-f','null','-'],check=True,capture_output=True)
     def test_mixed_speed_audio_and_video(self):
         with tempfile.TemporaryDirectory() as d:
             source=Path(d)/'source.mp4'; output=Path(d)/'mixed.mp4'
