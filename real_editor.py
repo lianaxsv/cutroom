@@ -27,7 +27,7 @@ def analyze(path):
     if not len(samples): raise ValueError('No audio samples in this video.')
     if np.max(np.abs(samples))<.002: raise ValueError('The audio is effectively silent. Choose a video with audible speech.')
     for vad in (True,False):
-        segments, _ = MODEL.transcribe(samples, word_timestamps=True, vad_filter=vad, beam_size=1, language='en', condition_on_previous_text=False)
+        segments, _ = MODEL.transcribe(samples, word_timestamps=True, vad_filter=vad, beam_size=3, language='en', condition_on_previous_text=False, initial_prompt='A verbatim transcription of natural conversation, including spoken hesitations and repeated words.')
         result=[{'start': float(s.start), 'end': float(s.end), 'text': s.text.strip(), 'words': [{'start': float(w.start), 'end': float(w.end), 'text': w.word.strip()} for w in s.words or []]} for s in segments if s.text.strip()]
         if result: return result
     raise ValueError('No speech could be recognized. Try a recording with clearer speech.')
