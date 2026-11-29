@@ -6,3 +6,104 @@
 .cr-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:15px 0 12px}.cr-compare-grid section{min-width:0}.cr-compare-grid .player{height:189px;border-radius:0}.cr-compare-grid .controls{padding:0 5px;gap:4px}.cr-compare-grid .controls small{font-size:9px}.cr-compare-grid .controls input{display:none}.cr-phone .export-options{padding:13px 14px;background:#fffdf9}.cr-phone .sheet{padding:20px 20px 32px;border-radius:24px 24px 0 0;margin:0}.sheet-handle{width:38px;height:4px;background:#e5ddd2;margin:-11px auto 8px;border-radius:3px}.cr-phone .sheet p{font-size:16px;line-height:23px}.cr-phone .sheet .actions{margin-top:30px}.cr-phone .sheet .actions button{min-height:48px}
 .cr-transcript textarea{resize:none;overflow:hidden}.cr-phone nav button:hover{background:transparent}.cr-phone .legend .tag{font-weight:600}.cr-phone .phone button{touch-action:manipulation}
 .live-preview>.between{padding:0 2px 6px}.live-pending{display:grid;place-items:center;text-align:center;padding:20px;color:white}.live-pending p{color:#ddd}.live-pending button{color:white}.cr-phone .edit-status{font-size:11px;margin:-7px 0 12px;color:#74685f}.cr-phone input[data-pace]{touch-action:none;appearance:auto;-webkit-appearance:slider-vertical}
+
+/* Refined Figma layout: the video and transcript are the primary content. */
+.cr-phone{color:#231f1c;background:#f9f6f0;max-width:430px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.cr-phone header{grid-template-columns:65px minmax(0,1fr) 58px;gap:4px;height:53px}
+.cr-phone header b{font-weight:600;line-height:22px;text-align:center;letter-spacing:-.35px}
+.cr-phone header button{font-size:14px;font-weight:600;padding:0 2px;white-space:nowrap;min-height:44px}
+.cr-phone main{padding:8px 20px 18px}
+.cr-phone h1{font-weight:700;letter-spacing:-.5px;line-height:34px}
+.cr-phone h2{font-weight:700;font-size:22px;line-height:27px;margin:11px 0 3px}
+.cr-phone h3{font-weight:600;font-size:17px;line-height:22px}
+.cr-phone p{font-size:13px;line-height:18px;color:#625750}
+.cr-phone section,.cr-phone .change{background:#fff;border:1px solid #e5ddd2}
+.cr-player{border-radius:15px;height:218px;position:relative}
+.cr-player video{height:100%;width:100%;object-fit:contain}
+.live-preview{position:relative}
+.preview-label{position:absolute;z-index:1;top:9px;left:9px;pointer-events:none;background:#1513109c;border-radius:6px;padding:3px 7px}
+.preview-label small{color:white;font-size:10px;font-weight:600;line-height:14px}
+.cr-phone .prefs{display:grid;grid-template-columns:1fr 1.08fr 1.15fr;gap:6px;margin:10px 0 12px}
+.cr-phone .prefs button{line-height:19px;padding:7px 6px;min-height:34px;font-size:14px;border-radius:10px}
+.cr-phone .prefs button small{font-size:11px;line-height:15px}
+.cr-phone .edit-status{font-size:11px;line-height:15px;margin:-7px 0 5px}
+.transcript-heading,.review-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.transcript-heading h2,.review-heading h2{margin:0}
+.transcript-heading .scan-link{font-size:12px;min-height:32px;padding:3px 0;white-space:nowrap}
+.cr-phone .annotation-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:9px 0 11px}
+.cr-phone .annotation-legend .tag{width:auto;min-height:25px;display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 2px;font-size:11px;line-height:15px}
+.annotation-legend .tag span{font-size:10px;border-radius:8px;background:#ffffff75;padding:0 4px}
+.cr-transcript{border-bottom:1px solid #e5ddd2;padding:9px 0 11px}
+.beat-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;min-height:17px}
+.beat-meta>small{font:600 11px/15px Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:#74685f}
+.beat-meta>div{display:flex;align-items:center;gap:8px}
+.cr-phone .beat-meta button{font-size:11px;line-height:15px;min-height:25px;margin:0;padding:0;color:#74685f}
+.cr-phone .beat-meta .edit-beat{font-size:15px;min-width:24px;color:#aa3026}
+.transcript-copy{font-size:16px;line-height:24px;color:#231f1c;overflow-wrap:anywhere}
+.cr-phone .cr-transcript .word-highlight{display:inline;vertical-align:baseline;white-space:normal;font:600 14px/20px Inter,-apple-system,BlinkMacSystemFont,sans-serif;padding:3px 9px;margin:1px 2px 1px 0;min-height:27px;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.cr-phone .word-highlight.filler{background:#fbf0cf;color:#78510e}
+.cr-phone .word-highlight.pause{background:#eee8fa;color:#5e3fa5}
+.cr-phone .word-highlight.retake{background:#f8e6e1;color:#aa3026}
+.cr-phone .word-highlight.aside{background:#e6f1f7;color:#235f82}
+.cr-phone .word-highlight.removed{opacity:.55;text-decoration:line-through}
+.cr-phone .cr-transcript textarea{background:white;border:1px solid #e5ddd2;border-radius:9px;padding:9px;line-height:23px}
+.cr-phone .manual{margin:14px 0 2px;border:0;border-top:1px solid #e5ddd2;border-radius:0;padding:10px 0;font-size:13px}
+.cr-phone .manual summary{color:#625750;font-weight:500}
+.transcript-next{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 0}
+.no-highlights{padding:12px 14px;border:1px solid #e5ddd2;background:white;border-radius:11px;margin:10px 0}
+.no-highlights p{margin:5px 0 0}
+.cr-phone .review-card{margin:12px 0 22px;border-radius:14px;padding:0 13px 13px}
+.cr-phone .review-card .review-poster{height:105px;margin-bottom:10px}
+.cr-phone .review-card .tag{width:68px;text-align:center;line-height:15px}
+.cr-phone .review-card h3{margin:6px 0 4px;font-size:17px}
+.cr-phone .review-card p{margin:3px 0 0}
+.review-actions .keep-button{background:#e4f2e9!important;color:#246c47}
+.cr-phone .review-nav{margin-top:4px}
+.review-nav button{font-size:12px;padding:5px 0}
+.review-nav small{font-size:10px}
+.cr-phone .cr-story{margin:8px 0 2px}
+.story-card{position:relative;min-height:105px;justify-content:flex-start;border:1px solid transparent}
+.story-card .drag{height:43px;min-height:43px}
+.story-card b{margin:4px 0 0}
+.story-card small{margin:2px 0 0}
+.story-card>div:last-child{display:flex;justify-content:space-around}
+.story-card>div:last-child button{font-size:16px;min-width:26px;color:#74685f}
+.cr-phone .alternate-takes{padding:11px;margin:12px 0}
+.alternate-takes h3{margin:0 0 9px}
+.take-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.take-card{display:flex;align-items:center;gap:7px;padding:6px;min-width:0;border:1px solid #e5ddd2;background:#f9f6f0;text-align:left;color:#231f1c}
+.take-card.selected{background:#f8e6e1;border-color:#aa3026}
+.take-card img{width:37px;height:65px;object-fit:cover;border-radius:6px;flex:none}
+.take-card span{min-width:0;display:flex;flex-direction:column;gap:4px}
+.take-card b,.take-card small{font-size:11px;line-height:15px}
+.take-card small{color:#74685f}
+.cr-phone .pacing-card{padding:12px 10px;margin:12px 0 17px}
+.cr-phone .pacing-card .between{margin-bottom:8px}
+.cr-phone .pacing-card label b{font-size:12px;color:#aa3026;font-weight:600}
+.cr-phone .pacing-card label small{font-size:11px;color:#625750}
+.cr-phone .pacing-actions{gap:8px}
+.cr-phone .pacing-actions button{min-height:44px;background:white;border:1px solid #e5ddd2;color:#231f1c}
+.cr-phone .pacing-actions .primary{background:#aa3026;color:#fff;border-color:#aa3026}
+.cr-phone .cr-compare-grid section{border-radius:14px}
+.cr-compare-grid .cr-player video{object-fit:cover}
+.cr-compare-grid .controls{background:transparent;inset:0;height:100%;justify-content:center;pointer-events:none}
+.cr-compare-grid .controls button{pointer-events:auto;min-height:30px;border-radius:50%;background:#151310c9}
+.cr-compare-grid .controls small{display:none}
+.cr-phone .cr-compare-grid section>div:last-child{padding:10px 12px!important}
+.cr-phone .cr-compare-grid section p{margin:3px 0 0}
+.cr-phone .success{background:#e4f2e9;color:#246c47}
+.cr-phone .polished-change{display:flex;align-items:center;gap:9px;padding:8px 9px;min-height:54px;border-radius:9px;margin:5px 0}
+.polished-change>div:nth-child(2){flex:1;min-width:0}
+.polished-change b,.polished-change small{display:block}
+.polished-change b{font-weight:600;line-height:19px}
+.polished-change small{font-size:13px;font-weight:400;line-height:18px;color:#625750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.change-icon{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;flex:none;color:#151310}
+.polished-change button{min-width:70px}
+.cr-phone .overlay{background:#151310ed}
+.cr-phone .sheet{background:white;border-radius:24px 24px 0 0;padding:20px 20px 32px}
+.cr-phone .sheet .actions button:first-child{background:white;color:#231f1c}
+.cr-phone nav{height:57px;border-top:1px solid #e5ddd2}
+.cr-phone nav button{font-size:11px;font-weight:600;line-height:15px}
+.cr-phone nav button.active{color:#aa3026}
+.cr-phone footer .primary{min-height:48px}
+@media(max-width:350px){.cr-phone main{padding-left:14px;padding-right:14px}.cr-phone header{grid-template-columns:57px minmax(0,1fr) 53px}.cr-phone header b{font-size:15px}.cr-phone .prefs button{font-size:12px}}
