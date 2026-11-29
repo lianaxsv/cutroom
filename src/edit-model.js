@@ -2,13 +2,15 @@ export function projectFromImport(data,title,style={pace:'Natural',pauses:'Tight
  const segments=data.segments||[], beats=[], suggestions=[]; let prev=0;
  for (const [i,s] of segments.entries()) {
   const start=Math.max(prev,s.start), end=Math.min(data.duration,s.end); if(end<=start)continue;
-  if(start-prev>=.35)suggestions.push({id:`pause-${i}`,type:'Pause',start:prev,end:start,text:'Silence between phrases'});
+  if(start-prev>=.35&&!data.silences)suggestions.push({id:`pause-${i}`,type:'Pause',start:prev,end:start,text:'Silence between phrases'});
   const beat={id:`beat-${i}`,start:prev,end,text:s.text,name:`Beat ${i+1}`}; beats.push(beat);
   for(const [j,w] of (s.words||[]).entries())if(/^(um+|uh+|erm+|like|hmm+)\W*$/i.test(w.text)&&w.end>w.start)suggestions.push({id:`filler-${i}-${j}`,type:'Filler',start:w.start,end:w.end,text:w.text});
   const last=beats.at(-2);if(last&&last.text.toLowerCase().replace(/\W/g,'')===beat.text.toLowerCase().replace(/\W/g,''))suggestions.push({id:`retake-${i}`,type:'Retake',start:last.start,end:last.end,text:'Repeated phrase',alternates:[last.id,beat.id]});
   prev=end;
  }
  if(!beats.length)beats.push({id:'beat-0',start:0,end:data.duration,text:'',name:'Beat 1'});else beats.at(-1).end=data.duration;
+ for(const [i,[start,end]] of (data.silences||[]).entries())if(end-start>=.35)suggestions.push({id:`silence-${i}`,type:'Pause',start,end,text:'Detected silence'});
+ suggestions.sort((a,b)=>a.start-b.start);
  return {...data,title,style,beats,suggestions,order:beats.map(b=>b.id),decisions:{},pacing:{},alternates:{}};
 }
 export function timeline(p){
