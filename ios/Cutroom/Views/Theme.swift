@@ -14,7 +14,7 @@ enum Theme {
     static let keptSoft = Color(hex: 0xE4F1E2)
     static let player = Color(hex: 0x14100E)
 
-    /// One colour per beat on the pacing timeline.
+    /// One color per beat on the pacing timeline.
     static let beatColors: [Color] = [0xD4472C, 0xE3A20B, 0x8B68EE, 0x3F86C9, 0x3E8E4F, 0x8A6E5C, 0xC2568F].map { Color(hex: $0) }
 }
 
@@ -34,7 +34,7 @@ extension CutKind {
         }
     }
 
-    /// Text colour that stays readable on the soft background.
+    /// Text color that stays readable on the soft background.
     var textColor: Color {
         switch self {
         case .pause: return Color(hex: 0x6A4CD6)
@@ -146,9 +146,13 @@ struct Thumb: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Theme.player
+        (fill && image == nil ? Color(hex: 0x211A16, alpha: 0.1) : Theme.player)
             .overlay {
-                if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit) }
+                if let image {
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+                } else if fill {
+                    Image(systemName: "film").font(.system(size: 16)).foregroundStyle(Theme.ink3)
+                }
             }
             .clipped()
         .task(id: "\(url?.path ?? "")@\(Int(time * 10))") {

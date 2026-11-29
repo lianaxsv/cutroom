@@ -2,11 +2,24 @@ import SwiftUI
 
 @main
 struct CutroomApp: App {
-    @State private var store = Store()
+    @State private var store = CutroomApp.makeStore()
     @Environment(\.scenePhase) private var phase
 
     init() {
         AudioSession.activate()
+    }
+
+    /// UI tests run against their own save file so they never touch real projects.
+    private static func makeStore() -> Store {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uitest") {
+            let url = Store.documents.appendingPathComponent("cutroom-uitest.json")
+            if arguments.contains("-reset") { try? FileManager.default.removeItem(at: url) }
+            return Store(fileURL: url)
+        }
+        #endif
+        return Store()
     }
 
     var body: some Scene {
@@ -53,6 +66,17 @@ struct RootView: View {
                 .toolbar(.hidden, for: .navigationBar)
         }
         .overlay(alignment: .top) { toastLayer }
+        #if DEBUG
+        .task {
+            // UI tests hand a video straight to the importer: `-importPath /path/to/video.mp4`.
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-importPath"), index + 1 < arguments.count, path.isEmpty {
+                let url = URL(fileURLWithPath: arguments[index + 1])
+                importer.start(source: url, name: url.lastPathComponent, store: store)
+                path = [.importing]
+            }
+        }
+        #endif
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: store.toast)
     }
 

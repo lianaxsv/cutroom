@@ -99,11 +99,13 @@ struct PacingTab: View {
                 ForEach(Array(beats.enumerated()), id: \.element.id) { index, beat in
                     let value = rate(beat.id)
                     let changed = abs(value - 1) > 0.005 || active == beat.id
-                    Text(beat.title)
-                        .font(.system(size: 10.5))
+                    // With many beats the names collide, so number them and name the one being dragged.
+                    Text(beats.count > 6 ? (active == beat.id ? beat.title : "\(index + 1)") : beat.title)
+                        .font(.system(size: 10.5, weight: active == beat.id ? .semibold : .regular))
                         .foregroundStyle(Theme.ink2)
                         .lineLimit(1)
-                        .frame(width: max(40, (w - 40) / CGFloat(max(1, beats.count))))
+                        .fixedSize(horizontal: beats.count > 6, vertical: false)
+                        .frame(width: beats.count > 6 ? nil : max(40, (w - 40) / CGFloat(max(1, beats.count))))
                         .position(x: xs[index], y: h - 14)
                     if changed {
                         Text(String(format: "%.2f×", value))

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The edit as text. Suggested cuts are coloured by reason; tap one to see why, tap a line to play from it.
+/// The edit as text. Suggested cuts are colored by reason; tap one to see why, tap a line to play from it.
 struct TranscriptTab: View {
     @Environment(Store.self) private var store
     var project: Project
@@ -15,6 +15,11 @@ struct TranscriptTab: View {
                 TabHeader(title: "Transcript",
                           trailing: "\(EditEngine.cutCount(in: project, style: store.style)) cuts · \(EditEngine.duration(of: clips).clock)")
                 legend.padding(.top, 8)
+                Text("Tap a line to play from it. Tap a colored cut to keep or cut it. Press and hold any line to cut it yourself.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
                 if let note = project.note {
                     Label(note, systemImage: "exclamationmark.circle")
                         .font(.system(size: 13))
@@ -131,8 +136,9 @@ private struct SegmentTokens: View {
         let look = look
         ForEach(pieces) { token in
             TokenView(token: token, look: look, isPause: segment.kind == .pause)
-                .onTapGesture { tap() }
-                .onLongPressGesture(minimumDuration: 0.35) { selected = segment.id }
+                // Hold wins over tap, so a slow press never starts playback by mistake.
+                .gesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in selected = segment.id }
+                    .exclusively(before: TapGesture().onEnded { tap() }))
                 .popover(isPresented: Binding(get: { token.isFirst && selected == segment.id }, set: { if !$0 && selected == segment.id { selected = nil } }),
                          attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
                     CutPopover(project: project, segment: segment, editor: editor) { selected = nil }

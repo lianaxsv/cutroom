@@ -12,10 +12,20 @@ struct CompareTab: View {
         let edited = EditEngine.duration(of: clips)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 10) {
-                    side("Original", project.duration.clock, player: editor.original, strong: false)
-                    Image(systemName: "arrow.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink3).padding(.top, 120)
-                    side("Edited", edited.clock, player: editor.player, strong: true)
+                Group {
+                    if editor.media?.isPortrait ?? true {
+                        HStack(alignment: .top, spacing: 10) {
+                            side("Original", project.duration.clock, player: editor.original, strong: false, portrait: true)
+                            Image(systemName: "arrow.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink3).padding(.top, 120)
+                            side("Edited", edited.clock, player: editor.player, strong: true, portrait: true)
+                        }
+                    } else {
+                        // Landscape video reads better stacked.
+                        VStack(spacing: 10) {
+                            side("Original", project.duration.clock, player: editor.original, strong: false, portrait: false)
+                            side("Edited", edited.clock, player: editor.player, strong: true, portrait: false)
+                        }
+                    }
                 }
                 .padding(.top, 4)
 
@@ -50,10 +60,10 @@ struct CompareTab: View {
         return saved > 0 ? "\(saved.seconds1) shorter, \(percent)% tighter." : "\((-saved).seconds1) longer than the original."
     }
 
-    private func side(_ label: String, _ time: String, player: PlayerModel, strong: Bool) -> some View {
+    private func side(_ label: String, _ time: String, player: PlayerModel, strong: Bool, portrait: Bool) -> some View {
         VStack(spacing: 6) {
-            PlayerCard(player: player, label: label, compact: true, gravity: .fill)
-                .aspectRatio(9.0 / 14.0, contentMode: .fit)
+            PlayerCard(player: player, label: label, compact: true, gravity: portrait ? .fill : .fit)
+                .aspectRatio(portrait ? 9.0 / 14.0 : 16.0 / 9.0, contentMode: .fit)
             Text(time)
                 .font(.system(size: 13, weight: strong ? .bold : .regular))
                 .monospacedDigit()

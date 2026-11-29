@@ -8,10 +8,27 @@ struct ReviewTab: View {
     var editor: EditorModel
 
     @State private var drag: CGSize = .zero
-    @State private var leaving: Decision?
+    /// Also show the short pauses the style would keep anyway.
+    @State private var includeMinor = false
+
+    private var everything: [(beat: Beat, segment: Segment)] {
+        EditEngine.suggestions(in: project).filter { !EditEngine.isBorrowed($0.segment, in: project) }
+    }
+
+    /// Pauses under the style's threshold. They stay in unless the creator says otherwise, so they are not worth a card each
+    /// in a long video.
+    private var minor: [(beat: Beat, segment: Segment)] {
+        everything.filter {
+            $0.segment.kind == .pause && project.decisions[$0.segment.id] == nil
+                && EditEngine.defaultDecision(for: $0.segment, style: store.style) == .keep
+        }
+    }
 
     private var all: [(beat: Beat, segment: Segment)] {
-        EditEngine.suggestions(in: project).filter { !EditEngine.isBorrowed($0.segment, in: project) }
+        let minor = minor
+        if includeMinor || minor.count <= 6 { return everything }
+        let hidden = Set(minor.map(\.segment.id))
+        return everything.filter { !hidden.contains($0.segment.id) }
     }
     private var queue: [(beat: Beat, segment: Segment)] { all.filter { project.decisions[$0.segment.id] == nil } }
 
@@ -114,6 +131,13 @@ struct ReviewTab: View {
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
             Text("\(cut) cut, \(all.count - cut) kept. Edited length \(EditEngine.duration(of: clips).clock).")
                 .font(.system(size: 14)).foregroundStyle(Theme.ink2)
+            if all.count < everything.count {
+                Button("Review \(everything.count - all.count) shorter pauses too") { includeMinor = true }
+                    .font(.system(size: 14, weight: .semibold))
+                    .padding(.top, 6)
+                Text("They are kept for now. Tap one in the transcript to cut it.")
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.ink2)
+            }
             Button("Review again") {
                 store.update(project.id) { p in for item in all { p.decisions[item.segment.id] = nil } }
             }

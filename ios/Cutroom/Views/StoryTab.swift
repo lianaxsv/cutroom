@@ -128,7 +128,7 @@ private struct TakesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 GeometryReader { geo in
                     let w = geo.size.width
-                    let nodeW = min(86, w * 0.24), takeW = w - nodeW * 2 - 56
+                    let nodeW = min(82, w * 0.22), takeW = w - nodeW * 2 - 44
                     let midX = w / 2
                     ZStack {
                         Path { p in
@@ -189,11 +189,11 @@ private struct TakesView: View {
         } label: {
             HStack(spacing: 9) {
                 Thumb(url: store.mediaURL(for: project), time: time)
-                    .frame(width: 40, height: 56)
+                    .frame(width: 36, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Take \(number)").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink)
-                    Text(label).font(.system(size: 12)).foregroundStyle(Theme.ink2).lineLimit(1)
+                    Text(label).font(.system(size: 12)).foregroundStyle(Theme.ink2).lineLimit(1).minimumScaleFactor(0.8)
                     Text(length.seconds1).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.ink2)
                 }
                 Spacer(minLength: 0)

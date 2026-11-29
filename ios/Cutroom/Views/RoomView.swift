@@ -14,6 +14,7 @@ struct RoomView: View {
     @State private var showStyle = false
     @State private var picked: PhotosPickerItem?
     @State private var renaming: Project?
+    @State private var deleting: Project?
     @State private var newTitle = ""
 
     var body: some View {
@@ -60,21 +61,26 @@ struct RoomView: View {
                 Label("New cut", systemImage: "plus")
             }
             .buttonStyle(PrimaryButtonStyle())
+            .confirmationDialog("New cut", isPresented: $showSources, titleVisibility: .visible) {
+                Button("Choose from Photos") { showPhotos = true }
+                Button("Choose from Files") { showFiles = true }
+                Button("Add the sample project") {
+                    Task { if let id = await store.addSample() { path.append(.editor(id)) } }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Pick a video of someone talking.")
+            }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
+            .padding(.top, 28)
+            .frame(maxWidth: .infinity)
+            // Content scrolling underneath fades out instead of showing through around the button.
+            .background(LinearGradient(stops: [.init(color: Theme.cream.opacity(0), location: 0), .init(color: Theme.cream, location: 0.38)],
+                                       startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom).allowsHitTesting(false))
             .accessibilityIdentifier("newCut")
         }
         .background(Theme.cream.ignoresSafeArea())
-        .confirmationDialog("New cut", isPresented: $showSources, titleVisibility: .visible) {
-            Button("Choose from Photos") { showPhotos = true }
-            Button("Choose from Files") { showFiles = true }
-            Button("Add the sample project") {
-                Task { if let id = await store.addSample() { path.append(.editor(id)) } }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Pick a video of someone talking.")
-        }
         .photosPicker(isPresented: $showPhotos, selection: $picked, matching: .videos, preferredItemEncoding: .current)
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.movie, .video, .mpeg4Movie, .quickTimeMovie]) { result in
             if case .success(let url) = result { begin(url, name: url.lastPathComponent) }
@@ -95,6 +101,15 @@ struct RoomView: View {
             }
         }
         .sheet(isPresented: $showStyle) { StyleSheet() }
+        .confirmationDialog("Delete this project?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let deleting { store.delete(deleting.id) }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: {
+            Text("The copy inside cutroom and its edit are removed. The original in Photos or Files is not touched.")
+        }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Title", text: $newTitle)
             Button("Save") {
@@ -190,7 +205,7 @@ struct RoomView: View {
                 p.decisions = [:]; p.pace = [:]; p.order = p.originalOrder; p.useOpener = false
             }
         } label: { Label("Reset the edit", systemImage: "arrow.counterclockwise") }
-        Button(role: .destructive) { store.delete(project.id) } label: { Label("Delete", systemImage: "trash") }
+        Button(role: .destructive) { deleting = project } label: { Label("Delete", systemImage: "trash") }
     }
 
     private var emptyState: some View {

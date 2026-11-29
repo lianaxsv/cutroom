@@ -27,13 +27,14 @@ struct ExportView: View {
         let clips = EditEngine.clips(for: project, style: store.style)
         let cues = project.burnCaptions ? EditEngine.captionCues(for: project, style: store.style) : []
         let hasWords = project.beats.contains { $0.segments.contains { !$0.text.isEmpty } }
+        let portrait = media?.isPortrait ?? true
         return VStack(spacing: 0) {
             TopBar(back: "Edit", title: "Export", onBack: { leave() })
 
             ScrollView {
                 VStack(spacing: 0) {
                     ZStack(alignment: .bottom) {
-                        PlayerCard(player: player, gravity: .fill)
+                        PlayerCard(player: player, gravity: portrait ? .fill : .fit)
                         if let cue = cues.first(where: { player.time >= $0.start && player.time < $0.end }) {
                             Text(cue.text)
                                 .font(.display(17, .bold))
@@ -42,11 +43,11 @@ struct ExportView: View {
                                 .padding(.horizontal, 10).padding(.vertical, 5)
                                 .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 7))
                                 .padding(.horizontal, 20)
-                                .padding(.bottom, 96)
+                                .padding(.bottom, portrait ? 96 : 46)
                                 .allowsHitTesting(false)
                         }
                     }
-                    .aspectRatio(9.0 / 13.0, contentMode: .fit)
+                    .aspectRatio(portrait ? 9.0 / 13.0 : 16.0 / 9.0, contentMode: .fit)
                     .frame(maxHeight: 400)
                     .shadow(color: Color(hex: 0x321E0F, alpha: 0.25), radius: 18, y: 12)
                     .padding(.top, 6)
