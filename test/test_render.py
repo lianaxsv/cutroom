@@ -5,6 +5,15 @@ from real_editor import render, probe, analyze, detect_silences, import_job, JOB
 from unittest.mock import patch
 
 class RenderTest(unittest.TestCase):
+    def test_mixed_speed_audio_and_video(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'source.mp4'; output=Path(d)/'mixed.mp4'
+            subprocess.run(['ffmpeg','-y','-f','lavfi','-i','testsrc2=size=160x240:rate=30:duration=4','-f','lavfi','-i','sine=frequency=440:duration=4','-c:v','libx264','-c:a','aac','-shortest',str(source)],check=True,capture_output=True)
+            render(source,output,[[2,4,.5],[0,2,2]])
+            info=probe(output)
+            self.assertAlmostEqual(float(info['format']['duration']),5,delta=.15)
+            for stream in info['streams']: self.assertAlmostEqual(float(stream['duration']),5,delta=.15)
+            subprocess.run(['ffmpeg','-v','error','-i',str(output),'-f','null','-'],check=True,capture_output=True)
     def test_transcription_failure_can_be_retried(self):
         with tempfile.TemporaryDirectory() as d:
             source=Path(d)/'test.mp4'; key='a'*32
