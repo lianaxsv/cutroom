@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT / '.cutroom-media'
 DATA.mkdir(exist_ok=True)
 MODEL = None
+ASSET_ROUTE = re.compile(r'/assets/(edit|review|story|pacing|compare)(-active)?\.svg')
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -64,7 +65,7 @@ class Handler(SimpleHTTPRequestHandler):
             name=route.split('/')[-1]
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
-        elif route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']:
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']:
             return self.send_error(404)
         return super().do_GET()
     def do_HEAD(self):
@@ -74,7 +75,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
         if route=='/': self.path='/editor.html'
-        elif route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
         return super().do_HEAD()
     def media(self,path):
         if not path.is_file(): return self.send_error(404)
