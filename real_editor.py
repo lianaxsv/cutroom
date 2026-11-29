@@ -1,5 +1,5 @@
 """Local Cutroom server. Run on the computer sharing Wi-Fi with the iPhone."""
-import json, os, re, subprocess, uuid, threading, traceback
+import json, os, re, subprocess, uuid, threading, traceback, math
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
@@ -38,8 +38,8 @@ def import_job(key, raw=None):
         if raw:
             JOBS[key]={'stage':'Preparing video for Safari','progress':25}
             info=probe(raw); video=next(x for x in info['streams'] if x['codec_type']=='video')
-            codec=['-c:v','copy'] if video.get('codec_name')=='h264' and video.get('pix_fmt')=='yuv420p' else ['-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p']
-            run('ffmpeg','-y','-i',str(raw),'-map','0:v:0','-map','0:a:0?',*codec,'-c:a','aac','-movflags','+faststart',str(source))
+            # Normalize variable-frame-rate and discontinuous phone timestamps into a continuous Safari-friendly source.
+            run('ffmpeg','-y','-fflags','+genpts','-i',str(raw),'-map','0:v:0','-map','0:a:0?','-vf','fps=30','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-af','aresample=async=1:first_pts=0','-c:a','aac','-movflags','+faststart',str(source))
         info=probe(source); duration=float(info['format']['duration']); v=next(x for x in info['streams'] if x['codec_type']=='video')
         JOBS[key]={'stage':'Transcribing speech','progress':50,'id':key,'duration':duration}
         warning=None
@@ -76,10 +76,12 @@ def render(source, output, clips):
     if not clips or len(clips)>500: raise ValueError('Choose at least one and at most 500 clips.')
     filters=[]; labels=[]
     for i, clip in enumerate(clips):
-        a,b=map(float,clip)
-        if not 0<=a<b<=length+.05: raise ValueError('Invalid clip bounds.')
-        filters.append(f'[0:v]trim=start={a}:end={b},setpts=PTS-STARTPTS[v{i}]')
-        if has_audio: filters.append(f'[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS[a{i}]')
+        if len(clip) not in (2,3): raise ValueError('Invalid clip format.')
+        a,b=map(float,clip[:2]); rate=float(clip[2]) if len(clip)==3 else 1.0
+        if not all(math.isfinite(x) for x in (a,b,rate)) or not 0<=a<b<=length+.05 or not .5<=rate<=2: raise ValueError('Invalid clip bounds or speed.')
+        duration=(b-a)/rate
+        filters.append(f'[0:v]trim=start={a}:end={b},setpts=(PTS-STARTPTS)/{rate},fps=30[v{i}]')
+        if has_audio: filters.append(f'[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS,atempo={rate},apad,atrim=duration={duration},asetpts=PTS-STARTPTS[a{i}]')
         labels.append(f'[v{i}]'+(f'[a{i}]' if has_audio else ''))
     filters.append(''.join(labels)+f'concat=n={len(clips)}:v=1:a={int(has_audio)}[v]'+('[a]' if has_audio else ''))
     cmd=['ffmpeg','-y','-i',str(source),'-filter_complex_threads','1','-filter_complex',';'.join(filters),'-map','[v]']
