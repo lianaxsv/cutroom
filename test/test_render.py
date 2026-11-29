@@ -1,9 +1,23 @@
 import sys, unittest, tempfile, subprocess, os
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from real_editor import render, probe, analyze, detect_silences
+from real_editor import render, probe, analyze, detect_silences, import_job, JOBS
+from unittest.mock import patch
 
 class RenderTest(unittest.TestCase):
+    def test_transcription_failure_can_be_retried(self):
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'test.mp4'; key='a'*32
+            subprocess.run(['ffmpeg','-y','-f','lavfi','-i','testsrc2=size=160x240:rate=15:duration=2','-f','lavfi','-i','sine=frequency=440:duration=2','-c:v','libx264','-c:a','aac','-shortest',str(source)],check=True,capture_output=True)
+            source.rename(Path(d)/(key+'.mp4'))
+            with patch('real_editor.DATA',Path(d)), patch('real_editor.analyze',side_effect=RuntimeError('speech backend unavailable')):
+                import_job(key)
+                self.assertEqual(JOBS[key]['progress'],100)
+                self.assertIn('speech backend unavailable',JOBS[key]['warning'])
+            with patch('real_editor.DATA',Path(d)), patch('real_editor.analyze',return_value=[{'start':0,'end':1,'text':'Hello','words':[]}]):
+                import_job(key)
+                self.assertIsNone(JOBS[key]['warning'])
+                self.assertEqual(JOBS[key]['segments'][0]['text'],'Hello')
     @unittest.skipUnless(os.getenv('CUTROOM_TEST_SPEECH'),'requires downloaded Whisper model and FFmpeg flite filter')
     def test_real_speech_transcription(self):
         with tempfile.TemporaryDirectory() as d:
