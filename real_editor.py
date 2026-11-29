@@ -1,5 +1,5 @@
 """Local Cutroom server. Run on the computer sharing Wi-Fi with the iPhone."""
-import json, os, re, subprocess, uuid
+import json, os, re, subprocess, uuid, threading, traceback
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT / '.cutroom-media'
 DATA.mkdir(exist_ok=True)
 MODEL = None
-ASSET_ROUTE = re.compile(r'/assets/(edit|review|story|pacing|compare)(-active)?\.svg')
+MODEL_LOCK = threading.Lock()
+JOBS = {}
+ASSET_ROUTE = re.compile(r'/assets/((edit|review|story|pacing|compare)(-active)?|brand-cut|back|film|next|check|play|review-cut)\.svg')
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -17,11 +19,41 @@ def analyze(path):
     global MODEL
     from faster_whisper import WhisperModel
     import numpy as np
-    if MODEL is None: MODEL = WhisperModel(os.getenv('CUTROOM_MODEL', 'tiny.en'), device='cpu', compute_type='int8')
+    with MODEL_LOCK:
+        if MODEL is None: MODEL = WhisperModel(os.getenv('CUTROOM_MODEL', 'tiny.en'), device='cpu', compute_type='int8', cpu_threads=min(4,os.cpu_count() or 2))
     # Decode explicitly with FFmpeg, avoiding PyAV version-dependent file APIs.
     audio=subprocess.run(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','-'],check=True,capture_output=True).stdout
-    segments, _ = MODEL.transcribe(np.frombuffer(audio,dtype=np.float32), word_timestamps=True, vad_filter=True)
-    return [{'start': s.start, 'end': s.end, 'text': s.text.strip(), 'words': [{'start': w.start, 'end': w.end, 'text': w.word.strip()} for w in s.words or []]} for s in segments]
+    samples=np.frombuffer(audio,dtype=np.float32)
+    if not len(samples): raise ValueError('No audio samples in this video.')
+    if np.max(np.abs(samples))<.002: raise ValueError('The audio is effectively silent. Choose a video with audible speech.')
+    for vad in (True,False):
+        segments, _ = MODEL.transcribe(samples, word_timestamps=True, vad_filter=vad, beam_size=1, language='en', condition_on_previous_text=False)
+        result=[{'start': float(s.start), 'end': float(s.end), 'text': s.text.strip(), 'words': [{'start': float(w.start), 'end': float(w.end), 'text': w.word.strip()} for w in s.words or []]} for s in segments if s.text.strip()]
+        if result: return result
+    raise ValueError('No speech could be recognized. Try a recording with clearer speech.')
+
+def import_job(key, raw=None):
+    try:
+        source=DATA/(key+'.mp4')
+        if raw:
+            JOBS[key]={'stage':'Preparing video for Safari','progress':25}
+            info=probe(raw); video=next(x for x in info['streams'] if x['codec_type']=='video')
+            codec=['-c:v','copy'] if video.get('codec_name')=='h264' and video.get('pix_fmt')=='yuv420p' else ['-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p']
+            run('ffmpeg','-y','-i',str(raw),'-map','0:v:0','-map','0:a:0?',*codec,'-c:a','aac','-movflags','+faststart',str(source))
+        info=probe(source); duration=float(info['format']['duration']); v=next(x for x in info['streams'] if x['codec_type']=='video')
+        JOBS[key]={'stage':'Transcribing speech','progress':50,'id':key,'duration':duration}
+        warning=None
+        try:
+            if not any(x['codec_type']=='audio' for x in info['streams']): raise ValueError('This video has no audio track.')
+            segments=analyze(source)
+        except Exception as exc:
+            traceback.print_exc(); segments=[]; warning=f'{type(exc).__name__}: {str(exc)[:350]}'
+        JOBS[key]={'stage':'Finding pauses and retakes','progress':90,'id':key,'duration':duration}
+        JOBS[key]={'stage':'Complete','progress':100,'id':key,'duration':duration,'width':v.get('width'),'height':v.get('height'),'segments':segments,'silences':detect_silences(source,duration),'warning':warning}
+    except Exception as exc:
+        traceback.print_exc(); JOBS[key]={'stage':'Failed','error':str(exc)[:350]}
+    finally:
+        if raw: raw.unlink(missing_ok=True)
 
 def probe(path):
     return json.loads(run('ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)))
@@ -60,12 +92,25 @@ class Handler(SimpleHTTPRequestHandler):
         body=json.dumps(data).encode(); self.send_response(status); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
     def do_GET(self):
         route=urlparse(self.path).path
+        if route.startswith('/api/job/'):
+            key=route.rsplit('/',1)[-1]; return self.json(JOBS.get(key,{'error':'Job not found'}),200 if key in JOBS else 404)
+        if route.startswith('/thumb/'):
+            match=re.fullmatch(r'/thumb/([a-f0-9]{32})/(\d{1,9})\.jpg',route)
+            if not match: return self.send_error(404)
+            key,ms=match.groups(); src=DATA/(key+'.mp4'); name=DATA/f'{key}-{ms}.jpg'
+            if not src.is_file(): return self.send_error(404)
+            try:
+                if not name.is_file():
+                    run('ffmpeg','-y','-ss',str(int(ms)/1000),'-i',str(src),'-frames:v','1','-vf','scale=360:-2','-q:v','4',str(name))
+                if not name.is_file(): return self.send_error(404)
+                body=name.read_bytes(); self.send_response(200); self.send_header('Content-Type','image/jpeg'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
+            except Exception: return self.send_error(404)
         if route=='/': self.path='/editor.html'
         elif route.startswith('/media/'):
             name=route.split('/')[-1]
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
-        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']:
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/manifest.webmanifest','/icon.svg']:
             return self.send_error(404)
         return super().do_GET()
     def do_HEAD(self):
@@ -75,7 +120,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
         if route=='/': self.path='/editor.html'
-        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
         return super().do_HEAD()
     def media(self,path):
         if not path.is_file(): return self.send_error(404)
@@ -112,12 +157,16 @@ class Handler(SimpleHTTPRequestHandler):
                         chunk=self.rfile.read(min(n,1024*1024))
                         if not chunk: raise ValueError('Incomplete upload.')
                         f.write(chunk); n-=len(chunk)
-                try: run('ffmpeg','-y','-i',str(raw),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',str(source))
-                finally: raw.unlink(missing_ok=True)
-                info=probe(source); duration=float(info['format']['duration']); warning=None
-                try: segments=analyze(source)
-                except Exception as e: segments=[]; warning='Automatic transcription unavailable. Install faster-whisper and download the model; manual timestamped editing is available.'
-                return self.json({'id':key,'duration':duration,'segments':segments,'silences':detect_silences(source,duration),'warning':warning})
+                JOBS[key]={'stage':'Queued','progress':10}
+                threading.Thread(target=import_job,args=(key,raw),daemon=True).start()
+                return self.json({'job':key},202)
+            if self.path=='/api/retranscribe':
+                data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                key=data.get('id','')
+                if not re.fullmatch(r'[a-f0-9]{32}',key) or not (DATA/(key+'.mp4')).is_file(): return self.json({'error':'Original not found; re-import the video.'},404)
+                JOBS[key]={'stage':'Queued','progress':10}
+                threading.Thread(target=import_job,args=(key,),daemon=True).start()
+                return self.json({'job':key},202)
             if self.path=='/api/render':
                 data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 key=data['id']
@@ -128,5 +177,13 @@ class Handler(SimpleHTTPRequestHandler):
             print(type(e).__name__, str(e)[:500]); return self.json({'error':'Unable to process video. Check server console and file format.'},400)
 
 if __name__=='__main__':
+    import sys
+    if '--check' in sys.argv:
+        run('ffmpeg','-version'); run('ffprobe','-version')
+        from faster_whisper import WhisperModel
+        print('Loading speech model. This may download files on first run...',flush=True)
+        WhisperModel(os.getenv('CUTROOM_MODEL','tiny.en'),device='cpu',compute_type='int8')
+        print('FFmpeg and Whisper are ready.',flush=True)
+        sys.exit(0)
     print('Cutroom: http://localhost:8000 (use computer LAN IP on iPhone)')
     ThreadingHTTPServer(('0.0.0.0',8000),Handler).serve_forever()
