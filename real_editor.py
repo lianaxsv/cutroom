@@ -1,5 +1,5 @@
 """Local Cutroom server. Run on the computer sharing Wi-Fi with the iPhone."""
-import json, os, re, subprocess, uuid, threading, traceback, math
+import json, os, re, subprocess, uuid, threading, traceback, math, tempfile
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
@@ -74,19 +74,33 @@ def render(source, output, clips):
     length = float(info['format']['duration'])
     has_audio = any(s['codec_type']=='audio' for s in info['streams'])
     if not clips or len(clips)>500: raise ValueError('Choose at least one and at most 500 clips.')
-    filters=[]; labels=[]
-    for i, clip in enumerate(clips):
+    # Process each interval separately. A single multi-branch filter graph buffers
+    # frames for every later interval, which can exhaust memory on real recordings.
+    intervals=[]
+    for clip in clips:
         if len(clip) not in (2,3): raise ValueError('Invalid clip format.')
         a,b=map(float,clip[:2]); rate=float(clip[2]) if len(clip)==3 else 1.0
         if not all(math.isfinite(x) for x in (a,b,rate)) or not 0<=a<b<=length+.05 or not .5<=rate<=2: raise ValueError('Invalid clip bounds or speed.')
-        duration=(b-a)/rate
-        filters.append(f'[0:v]trim=start={a}:end={b},setpts=(PTS-STARTPTS)/{rate},fps=30[v{i}]')
-        if has_audio: filters.append(f'[0:a]atrim=start={a}:end={b},asetpts=PTS-STARTPTS,atempo={rate},apad,atrim=duration={duration},asetpts=PTS-STARTPTS[a{i}]')
-        labels.append(f'[v{i}]'+(f'[a{i}]' if has_audio else ''))
-    filters.append(''.join(labels)+f'concat=n={len(clips)}:v=1:a={int(has_audio)}[v]'+('[a]' if has_audio else ''))
-    cmd=['ffmpeg','-y','-i',str(source),'-filter_complex_threads','1','-filter_complex',';'.join(filters),'-map','[v]']
-    if has_audio: cmd+=['-map','[a]','-c:a','aac']
-    run(*cmd,'-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-movflags','+faststart',str(output))
+        intervals.append((a,b,rate))
+    with tempfile.TemporaryDirectory(prefix='cutroom-render-') as folder:
+        folder=Path(folder); manifest=[]
+        for i,(a,b,rate) in enumerate(intervals):
+            duration=(b-a)/rate
+            # Sub-frame intervals cannot contribute a visible frame. The model
+            # also excludes them to keep the displayed and actual durations aligned.
+            if duration<1/30: continue
+            part=folder/f'part-{i}.mkv'
+            cmd=['ffmpeg','-y','-ss',str(a),'-i',str(source),'-map','0:v:0','-vf',f'trim=duration={b-a},setpts=(PTS-STARTPTS)/{rate},fps=30,tpad=stop_mode=clone:stop_duration=0.07','-c:v','libx264','-preset','ultrafast','-threads','4','-pix_fmt','yuv420p']
+            if has_audio:
+                # PCM intermediates avoid AAC encoder delay at each cut boundary.
+                cmd+=['-map','0:a:0','-af',f'atrim=duration={b-a},asetpts=PTS-STARTPTS,atempo={rate},apad,atrim=duration={duration},asetpts=PTS-STARTPTS','-c:a','pcm_s16le']
+            run(*cmd,'-t',str(duration),str(part))
+            manifest.append(f"file '{part.name}'\nduration {duration:.9f}\n")
+        if not manifest: raise ValueError('No visible footage remains after cuts.')
+        listing=folder/'concat.txt'; listing.write_text(''.join(manifest))
+        cmd=['ffmpeg','-y','-f','concat','-safe','0','-i',str(listing),'-c:v','copy']
+        if has_audio: cmd+=['-c:a','aac']
+        run(*cmd,'-movflags','+faststart',str(output))
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kw): super().__init__(*args,directory=str(ROOT),**kw)
