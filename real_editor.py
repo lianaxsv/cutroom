@@ -15,8 +15,11 @@ def run(*args):
 def analyze(path):
     global MODEL
     from faster_whisper import WhisperModel
+    import numpy as np
     if MODEL is None: MODEL = WhisperModel(os.getenv('CUTROOM_MODEL', 'tiny.en'), device='cpu', compute_type='int8')
-    segments, _ = MODEL.transcribe(str(path), word_timestamps=True, vad_filter=True)
+    # Decode explicitly with FFmpeg, avoiding PyAV version-dependent file APIs.
+    audio=subprocess.run(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','-'],check=True,capture_output=True).stdout
+    segments, _ = MODEL.transcribe(np.frombuffer(audio,dtype=np.float32), word_timestamps=True, vad_filter=True)
     return [{'start': s.start, 'end': s.end, 'text': s.text.strip(), 'words': [{'start': w.start, 'end': w.end, 'text': w.word.strip()} for w in s.words or []]} for s in segments]
 
 def probe(path):
@@ -65,7 +68,14 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         return super().do_GET()
     def do_HEAD(self):
-        return self.send_error(405)
+        route=urlparse(self.path).path
+        if route.startswith('/media/'):
+            name=route.split('/')[-1]
+            if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
+            return self.media(DATA/name)
+        if route=='/': self.path='/editor.html'
+        elif route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
+        return super().do_HEAD()
     def media(self,path):
         if not path.is_file(): return self.send_error(404)
         size=path.stat().st_size; start=0; end=size-1; status=200
@@ -81,6 +91,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status); self.send_header('Content-Type','video/mp4'); self.send_header('Accept-Ranges','bytes'); self.send_header('Content-Length',str(end-start+1))
         if status==206: self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
         self.end_headers()
+        if self.command=='HEAD': return
         with path.open('rb') as f:
             f.seek(start); remaining=end-start+1
             while remaining:
