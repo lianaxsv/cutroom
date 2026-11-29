@@ -42,9 +42,28 @@ final class AnalyzerTests: XCTestCase {
         let (w, d) = words("I like coffee and it tastes like chocolate. It was, like, really strong today.")
         let fillers = Analyzer.analyze(words: w, duration: d).beats.flatMap(\.segments).filter { $0.kind == .filler }
         XCTAssertEqual(fillers.map(\.text), ["like,"])
-        // The recogniser often drops the commas.
+        // The recognizer often drops the commas.
         let (w2, d2) = words("It was like really surprising to me. It looks like a normal cup.")
         XCTAssertEqual(Analyzer.analyze(words: w2, duration: d2).beats.flatMap(\.segments).filter { $0.kind == .filler }.map(\.text), ["like"])
+    }
+
+    func testRestartWrittenAsOrdinalIsARetake() {
+        let (w, d) = words("First I, 1st I write down everything that is due. Then I rest for a while.")
+        let retakes = Analyzer.analyze(words: w, duration: d).beats.flatMap(\.segments).filter { $0.kind == .retake }
+        XCTAssertEqual(retakes.map(\.text), ["First I,"])
+    }
+
+    func testClosingLineIsNeverAnAside() {
+        let (w, d) = words("Planning takes ten minutes every week. By the way my roommate taught me this. That's why I never skip the Sunday planning now.")
+        let asides = Analyzer.analyze(words: w, duration: d).beats.flatMap(\.segments).filter { $0.kind == .aside }
+        XCTAssertEqual(asides.count, 1)
+        XCTAssertTrue(asides[0].text.hasPrefix("By the way"))
+    }
+
+    @MainActor func testTitleSkipsThroatClearing() {
+        let (w, _) = words("Okay, so, um, today I want to show you how I plan my week.")
+        XCTAssertEqual(ImportModel.title(from: w, fallback: nil), "Today I want to show you")
+        XCTAssertEqual(ImportModel.title(from: [], fallback: "IMG_0429.MOV"), "IMG_0429")
     }
 
     func testLongSentencesSplitAtCommas() {
@@ -55,7 +74,7 @@ final class AnalyzerTests: XCTestCase {
     }
 
     /// The bundled project is real pipeline output: check it has what the demo relies on.
-    func testSampleProjectIsAnalysedFromItsRealTranscript() async throws {
+    func testSampleProjectIsAnalyzedFromItsRealTranscript() async throws {
         let built = await SampleProject.build()
         let project = try XCTUnwrap(built)
         check(Analyzer.Result(beats: project.beats, opener: project.openerCandidate), duration: project.duration)
@@ -74,8 +93,8 @@ final class AnalyzerTests: XCTestCase {
         let result = Analyzer.analyze(words: w, duration: 2.5, quiet: [Analyzer.Quiet(start: 1.0, end: 1.8)])
         check(result, duration: 2.5)
         let pause = result.beats.flatMap(\.segments).first { $0.kind == .pause }!
-        XCTAssertEqual(pause.start, 1.03, accuracy: 0.001)
-        XCTAssertEqual(pause.end, 1.77, accuracy: 0.001)
+        XCTAssertEqual(pause.start, 1.05, accuracy: 0.001)
+        XCTAssertEqual(pause.end, 1.75, accuracy: 0.001)
     }
 
     func testLongTalkSplitsIntoBeatsWithAnOpener() {

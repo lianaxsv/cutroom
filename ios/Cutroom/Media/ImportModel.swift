@@ -120,8 +120,12 @@ final class ImportModel {
         }
     }
 
+    private static let openers: Set<String> = ["okay", "so", "um", "uh", "well", "alright", "right", "hey", "hi", "hello", "yeah", "and", "now", "like", "basically", "guys", "everyone", "everybody"]
+
+    /// A title from the first thing said, skipping the throat-clearing.
     static func title(from words: [Word], fallback: String?) -> String {
-        let text = words.prefix(7).map(\.text).joined(separator: " ")
+        let spoken = words.drop { openers.contains(Analyzer.normalize($0.text)) }
+        let text = spoken.prefix(6).map(\.text).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:—-"))
         if text.count >= 8 {
             let short = text.count > 34 ? String(text.prefix(34)).trimmingCharacters(in: .whitespaces) + "…" : text

@@ -11,6 +11,8 @@ enum AudioAnalysis {
 
     static let sampleRate = 16_000.0
     static let window = 0.02
+    /// Shortest silence worth reporting.
+    static let minQuiet = 0.25
 
     static func analyze(_ media: LoadedMedia) async throws -> Result {
         guard let track = media.audioTrack else { return Result(quiet: [], speechFile: nil, isSilent: true) }
@@ -91,7 +93,7 @@ enum AudioAnalysis {
                 blips += 1
                 if blips > 1 {
                     let end = i - blips + 1
-                    if Double(end - start) * window >= Analyzer.minPause {
+                    if Double(end - start) * window >= minQuiet {
                         quiet.append(Analyzer.Quiet(start: Double(start) * window, end: Double(end) * window))
                     }
                     runStart = nil
@@ -99,7 +101,7 @@ enum AudioAnalysis {
                 }
             }
         }
-        if let start = runStart, Double(levels.count - start) * window >= Analyzer.minPause {
+        if let start = runStart, Double(levels.count - start) * window >= minQuiet {
             quiet.append(Analyzer.Quiet(start: Double(start) * window, end: min(duration, Double(levels.count) * window)))
         }
         return Result(quiet: quiet, speechFile: url, isSilent: false)

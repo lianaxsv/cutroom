@@ -40,7 +40,7 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(Double(size), 52.75 * 16000 * 2, accuracy: 16000)
         // The reel has music under the voice, so only the clearest gaps register. One sits at about 10.3–10.6.
         XCTAssertTrue(result.quiet.contains { $0.start < 10.5 && $0.end > 10.45 }, "quiet: \(result.quiet)")
-        XCTAssertTrue(result.quiet.allSatisfy { $0.duration >= Analyzer.minPause && $0.end <= media.duration + 0.01 })
+        XCTAssertTrue(result.quiet.allSatisfy { $0.duration >= AudioAnalysis.minQuiet - 0.001 && $0.end <= media.duration + 0.01 })
         try? FileManager.default.removeItem(at: speech)
     }
 

@@ -25,7 +25,7 @@ enum SampleProject {
         return project
     }
 
-    /// Measures the sample's silences, then analyses it like any import.
+    /// Measures the sample's silences, then analyzes it like any import.
     static func build() async -> Project? {
         guard let url = mediaURL, let media = try? await Composer.load(url) else { return nil }
         let audio = try? await AudioAnalysis.analyze(media)

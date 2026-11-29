@@ -1,5 +1,4 @@
 import AVFoundation
-import UIKit
 
 /// A source video with the track details the editor needs, loaded once.
 struct LoadedMedia {
@@ -90,32 +89,5 @@ enum Composer {
         }
         guard cursor > .zero else { throw MediaError.nothingToPlay }
         return composition
-    }
-}
-
-/// Frames pulled from the source for storyboard cards, review cards and posters.
-actor Thumbnails {
-    static let shared = Thumbnails()
-    private var cache: [String: UIImage] = [:]
-    private var generators: [URL: AVAssetImageGenerator] = [:]
-
-    func image(for url: URL, at time: Double, maxSide: CGFloat = 480) async -> UIImage? {
-        let key = "\(url.lastPathComponent)@\(Int((time * 10).rounded()))"
-        if let hit = cache[key] { return hit }
-        let generator: AVAssetImageGenerator
-        if let existing = generators[url] {
-            generator = existing
-        } else {
-            generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-            generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: maxSide, height: maxSide)
-            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.2, preferredTimescale: 600)
-            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.2, preferredTimescale: 600)
-            generators[url] = generator
-        }
-        guard let cg = try? await generator.image(at: CMTime(seconds: max(0, time), preferredTimescale: 600)).image else { return nil }
-        let image = UIImage(cgImage: cg)
-        cache[key] = image
-        return image
     }
 }

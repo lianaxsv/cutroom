@@ -15,7 +15,7 @@ enum Analyzer {
         var duration: Double { end - start }
     }
 
-    static let minPause = 0.25
+    static let minPause = 0.2
 
     private static let fillerWords: Set<String> = ["um", "uh", "umm", "uhh", "uhm", "er", "erm", "hmm", "mm", "ah", "basically", "literally"]
     private static let fillerPhrases: [[String]] = [["you", "know"], ["i", "mean"]]
@@ -33,11 +33,18 @@ enum Analyzer {
     private static let stopwords: Set<String> = ["that", "this", "with", "from", "have", "what", "your", "they", "them", "then", "than", "when", "which", "there", "their", "about", "would", "could", "should", "because", "really", "thing", "things", "people", "something", "stuff", "kind", "sort", "like", "just", "also", "more", "most", "some", "time", "way", "lot", "bit", "piece", "cup"]
 
     static func normalize(_ text: String) -> String {
-        text.lowercased()
+        let word = text.lowercased()
             .replacingOccurrences(of: "’", with: "'")
             .trimmingCharacters(in: CharacterSet.alphanumerics.inverted.subtracting(CharacterSet(charactersIn: "'")))
             .trimmingCharacters(in: CharacterSet(charactersIn: "'"))
+        // The recognizer writes a repeated "first" as "1st", which would hide a restart.
+        return spokenForms[word] ?? word
     }
+
+    private static let spokenForms: [String: String] = [
+        "1st": "first", "2nd": "second", "3rd": "third", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five",
+        "ok": "okay", "gonna": "going", "wanna": "want"
+    ]
 
     private enum Label { case normal, filler, retake }
 
@@ -62,7 +69,9 @@ enum Analyzer {
 
         // 2. Asides: whole sentences that open with a tangent cue.
         var isAside = [Bool](repeating: false, count: sentences.count)
-        for (s, range) in sentences.enumerated() where s > 0 && range.count >= 3 && range.count <= 28 {
+        // Short sentences only, and never the closing line: a long "that's why…" at the end is the conclusion, not a tangent.
+        for (s, range) in sentences.enumerated() where s > 0 && s < sentences.count - 1 && range.count >= 3 && range.count <= 16
+            && words[range.upperBound - 1].end - words[range.lowerBound].start <= 6.5 {
             for cue in asideCues where range.count > cue.count {
                 if Array(tokens[range.lowerBound..<range.lowerBound + cue.count]) == cue { isAside[s] = true; break }
             }
@@ -78,7 +87,7 @@ enum Analyzer {
                 let previous = i > 0 ? tokens[i - 1] : ""
                 let next = i + 1 < n ? tokens[i + 1] : ""
                 // ", like," is always filler. One comma only counts when "like" can't be the verb or a comparison.
-                // "was like really…" is filler even when the recogniser leaves the commas out.
+                // "was like really…" is filler even when the recognizer leaves the commas out.
                 if (after && before) || ((after || before) && !likeVerbs.contains(previous))
                     || (likeLeadIns.contains(previous) && likeIntensifiers.contains(next)) { labels[i] = .filler }
             }
@@ -119,7 +128,7 @@ enum Analyzer {
                 let mid = (q.start + q.end) / 2
                 let boundary = (mids.lastIndex { $0 < mid } ?? -1)
                 if interiorToAside(boundary) { continue }
-                var trimmed = Quiet(start: q.start + 0.03, end: q.end - 0.03)
+                var trimmed = Quiet(start: q.start + 0.05, end: q.end - 0.05)
                 if boundary == -1 { trimmed.start = 0 }
                 if boundary == n - 1 { trimmed.end = duration }
                 guard trimmed.duration >= minPause else { continue }
@@ -141,6 +150,8 @@ enum Analyzer {
             } else if i == n - 1 {
                 end = duration
             } else {
+                // The recognizer's word times are only good to about a fifth of a second inside a fluent phrase.
+                // The midpoint errs toward leaving a sliver of a cut word instead of clipping its neighbour.
                 end = (words[i].end + words[i + 1].start) / 2
             }
             // Recognizer timings can overlap or run backwards. Force them forward.
@@ -237,7 +248,9 @@ enum Analyzer {
     }
 
     private static func groupBeats(sentences: [Range<Int>], spanStart: [Double], spanEnd: [Double], duration: Double) -> [Range<Int>] {
-        let target: Int = duration < 12 ? 1 : min(7, max(2, Int((duration / 9).rounded())))
+        // About one beat per nine seconds, up to seven; longer videos get a few more.
+        let cap = duration > 120 ? 10 : 7
+        let target: Int = duration < 12 ? 1 : min(cap, max(2, Int((duration / 9).rounded())))
         let count = min(target, sentences.count)
         guard count > 1 else { return [0..<sentences.count] }
         let speechStart = spanStart[sentences[0].lowerBound]
@@ -356,7 +369,7 @@ enum Analyzer {
 
     // MARK: Style defaults for a new project
 
-    /// Applies the saved style to a freshly analysed project and records what it did.
+    /// Applies the saved style to a freshly analyzed project and records what it did.
     static func applyStyle(_ style: Style, to project: inout Project) {
         var applied: [AppliedStyle] = []
         let suggestions = EditEngine.suggestions(in: project).map(\.segment)

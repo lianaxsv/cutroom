@@ -11,7 +11,7 @@ enum TranscribeError: LocalizedError {
         switch self {
         case .denied: return "Speech recognition is turned off for cutroom. Turn it on in Settings, or continue with pauses only."
         case .unavailable: return "Speech recognition isn’t available on this device right now."
-        case .noSpeech: return "No speech was recognised in this video."
+        case .noSpeech: return "No speech was recognized in this video."
         case .failed(let reason): return "Transcription failed. \(reason)"
         }
     }
@@ -29,6 +29,9 @@ enum Transcriber {
     }
 
     static func transcribe(audio url: URL, duration: Double, progress: @escaping @Sendable (Double) -> Void) async throws -> [Word] {
+        #if DEBUG && targetEnvironment(simulator)
+        if let words = simulatorTranscript(duration: duration) { progress(1); return clean(words) }
+        #endif
         guard await authorize() else { throw TranscribeError.denied }
         var firstError: Error?
         if #available(iOS 26.0, *) {
@@ -50,6 +53,16 @@ enum Transcriber {
             throw error
         }
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// The Simulator has no speech recognizer. For testing there, a transcript made on a Mac with the same API can be
+    /// placed in Documents/SimTranscripts as d<duration in tenths of a second>.json. Never compiled into device builds.
+    private static func simulatorTranscript(duration: Double) -> [Word]? {
+        let url = Store.documents.appendingPathComponent("SimTranscripts/d\(Int(duration * 10)).json")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([Word].self, from: data)
+    }
+    #endif
 
     // MARK: iOS 26
 
@@ -146,7 +159,7 @@ enum Transcriber {
                 let words = collector.all()
                 if words.isEmpty, let error {
                     let ns = error as NSError
-                    // 1110 / 203: nothing recognisable in the audio.
+                    // 1110 / 203: nothing recognizable in the audio.
                     if ns.code == 1110 || ns.code == 203 { continuation.resume(throwing: TranscribeError.noSpeech) }
                     else { continuation.resume(throwing: TranscribeError.failed(error.localizedDescription)) }
                 } else {
@@ -164,12 +177,12 @@ enum Transcriber {
                 }
                 if let error { finish(error) }
             }
-            // Give up waiting if the recogniser goes quiet.
+            // Give up waiting if the recognizer goes quiet.
             Task {
                 while true {
                     try? await Task.sleep(nanoseconds: 2_000_000_000)
                     if Date().timeIntervalSince(collector.lastActivity) > max(30, duration * 0.75) {
-                        finish(TranscribeError.failed("The recogniser stopped responding."))
+                        finish(TranscribeError.failed("The recognizer stopped responding."))
                         return
                     }
                     if task?.state == .completed || task?.state == .canceling { return }
