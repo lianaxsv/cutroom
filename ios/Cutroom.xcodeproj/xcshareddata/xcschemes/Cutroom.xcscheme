@@ -35,6 +35,20 @@
                ReferencedContainer = "container:Cutroom.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C982117750E87E62F4B3989B"
+               BuildableName = "CutroomUITests.xctest"
+               BlueprintName = "CutroomUITests"
+               ReferencedContainer = "container:Cutroom.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -61,6 +75,17 @@
                BlueprintIdentifier = "FC96D0A093851AC6D93CBD6A"
                BuildableName = "CutroomTests.xctest"
                BlueprintName = "CutroomTests"
+               ReferencedContainer = "container:Cutroom.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C982117750E87E62F4B3989B"
+               BuildableName = "CutroomUITests.xctest"
+               BlueprintName = "CutroomUITests"
                ReferencedContainer = "container:Cutroom.xcodeproj">
             </BuildableReference>
          </TestableReference>

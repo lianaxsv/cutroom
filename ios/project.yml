@@ -56,15 +56,29 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(CUTROOM_BUNDLE_ID).tests
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Cutroom.app/Cutroom
         BUNDLE_LOADER: $(TEST_HOST)
+  CutroomUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - CutroomUITests
+    dependencies:
+      - target: Cutroom
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(CUTROOM_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: Cutroom
 schemes:
   Cutroom:
     build:
       targets:
         Cutroom: all
         CutroomTests: [test]
+        CutroomUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - CutroomTests
+        - CutroomUITests
