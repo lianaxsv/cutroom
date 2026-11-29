@@ -14,7 +14,7 @@ test('editor navigation, review, reorder, export link and persistence',async()=>
  click('go:Review');click('decision:cut');click('decision:keep');
  click('go:Story');click('move:1:-1');await new Promise(r=>setTimeout(r,500));assert.ok(document.querySelector('.live-preview video').src.includes('edited-'));assert.deepEqual(requests.at(-1).clips,[[2,6],[.4,2]]);
  click('go:Pacing');click('pace:0.75');await new Promise(r=>setTimeout(r,500));assert.equal(requests.at(-1).clips[0][2],.75);assert.ok(document.querySelector('.live-preview video'));
- click('go:Compare');assert.equal(document.querySelectorAll('video').length,2);
+ click('go:Compare');assert.equal(document.querySelectorAll('.cr-compare-grid video').length,2);
  click('toggle:filler-0-0');click('go:Export');click('render');await new Promise(r=>setTimeout(r,0));assert.ok(document.querySelector('a[download]'));
  const saved=JSON.parse(localStorage.getItem('cutroom-real'));assert.equal(saved.decisions['filler-0-0'],'keep');assert.deepEqual(saved.order,['beat-1','beat-0']);
 });

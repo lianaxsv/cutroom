@@ -10,7 +10,7 @@ DATA.mkdir(exist_ok=True)
 MODEL = None
 MODEL_LOCK = threading.Lock()
 JOBS = {}
-ASSET_ROUTE = re.compile(r'/assets/((edit|review|story|pacing|compare)(-active)?|brand-cut|back|film|next|check|play|review-cut)\.svg')
+ASSET_ROUTE = re.compile(r'/assets/(v2-[a-z-]+|(edit|review|story|pacing|compare)(-active)?|brand-cut|back|film|next|check|play|review-cut)\.svg')
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -126,7 +126,7 @@ class Handler(SimpleHTTPRequestHandler):
             name=route.split('/')[-1]
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
-        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/manifest.webmanifest','/icon.svg']:
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/src/fonts.css','/src/design-v2.css','/manifest.webmanifest','/icon.svg']:
             return self.send_error(404)
         return super().do_GET()
     def do_HEAD(self):
@@ -136,7 +136,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
         if route=='/': self.path='/editor.html'
-        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
+        elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/src/fonts.css','/src/design-v2.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
         return super().do_HEAD()
     def media(self,path):
         if not path.is_file(): return self.send_error(404)
