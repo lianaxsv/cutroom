@@ -1,4 +1,4 @@
-import {projectFromImport,timeline,editedDuration,stamp,beatSpeed,effectiveDecision,sourceToEdited} from './edit-model.js?v=3';
+import {projectFromImport,timeline,editedDuration,stamp,beatSpeed,effectiveDecision,sourceToEdited} from './edit-model.js?v=4';
 const root=document.querySelector('#app'), tabs=['Edit','Review','Story','Pacing','Compare'];
 let p;try{p=JSON.parse(localStorage.getItem('cutroom-real'))}catch{}let screen='Room', index=0, busy='', progress=0, error='', rendered='', signature='', lastOrder=null, previewUrl='', fileName='', inspected=null,previewTimer=null,previewInFlight=null,previewFailure='',lastScreen='',draggingPace=false;
 if(p&&!p.liveVersion){const rebuilt=projectFromImport(p,p.title,p.style);p.suggestions=[...p.suggestions,...rebuilt.suggestions.filter(x=>x.type==='Aside'&&!p.suggestions.some(y=>y.id===x.id))];p.speed={};p.style={...p.style,pace:'Natural',pauses:'Natural',asides:'Keep'};p.liveVersion=1;localStorage.setItem('cutroom-real',JSON.stringify(p));}
