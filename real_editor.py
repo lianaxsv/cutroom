@@ -22,6 +22,17 @@ def analyze(path):
 def probe(path):
     return json.loads(run('ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)))
 
+def detect_silences(path, duration):
+    result=subprocess.run(['ffmpeg','-hide_banner','-i',str(path),'-af','silencedetect=noise=-35dB:d=0.35','-vn','-f','null','-'],capture_output=True,text=True)
+    start=None; found=[]
+    for match in re.finditer(r'silence_(start|end):\s*([\d.]+)',result.stderr):
+        kind,value=match.groups(); value=float(value)
+        if kind=='start': start=value
+        elif start is not None:
+            found.append([start,min(value,duration)]); start=None
+    if start is not None and duration>start: found.append([start,duration])
+    return found
+
 def render(source, output, clips):
     info = probe(source)
     length = float(info['format']['duration'])
@@ -94,7 +105,7 @@ class Handler(SimpleHTTPRequestHandler):
                 info=probe(source); duration=float(info['format']['duration']); warning=None
                 try: segments=analyze(source)
                 except Exception as e: segments=[]; warning='Automatic transcription unavailable. Install faster-whisper and download the model; manual timestamped editing is available.'
-                return self.json({'id':key,'duration':duration,'segments':segments,'warning':warning})
+                return self.json({'id':key,'duration':duration,'segments':segments,'silences':detect_silences(source,duration),'warning':warning})
             if self.path=='/api/render':
                 data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
                 key=data['id']
