@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Cutroom",
+    "slug": "cutroom",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.cutroom.editor"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Cutroom to import your video."
+        }
+      ],
+      "expo-video"
+    ]
+  }
+}
