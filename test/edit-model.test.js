@@ -6,3 +6,4 @@ test('actual timestamps and silence cuts',()=>{const p=fixture();assert.equal(ed
 test('reorder changes actual clip order',()=>{const p=fixture();p.order.reverse();assert.deepEqual(timeline(p),[[2,6],[0,2]])});
 test('pacing shortens silence without changing speech speed',()=>{const p=fixture();p.pacing['beat-1']=.5;assert.equal(editedDuration(p),5.5)});
 test('overlapping cuts are not double counted',()=>{const p=fixture();p.suggestions.push({id:'x',start:0,end:1});p.decisions.x='cut';p.decisions['filler-0-0']='cut';assert.equal(editedDuration(p),5)});
+test('alternate take selection removes the other real time interval',()=>{const p=projectFromImport({duration:6,segments:[{start:0,end:2,text:'Hello again'},{start:2,end:6,text:'Hello again'}]},'test');const s=p.suggestions.find(s=>s.type==='Retake');assert.ok(s);p.alternates[s.id]=s.alternates[1];assert.deepEqual(timeline(p),[[2,6]]);delete p.alternates[s.id];assert.equal(editedDuration(p),6)});
