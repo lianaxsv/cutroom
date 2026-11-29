@@ -20,7 +20,7 @@ export function timeline(p){
  const cuts=p.suggestions.filter(s=>effectiveDecision(p,s)==='cut').map(s=>[s.start,s.end]);
  for(const [key,id] of Object.entries(p.alternates)){const s=p.suggestions.find(x=>x.id===key);for(const other of s?.alternates||[])if(other!==id){const b=p.beats.find(x=>x.id===other);cuts.push([b.start,b.end]);}}
  const out=[];const push=(a,b,rate)=>{if(b-a<=.01)return;const last=out.at(-1);if(last&&Math.abs(last[1]-a)<.001&&(last[2]??1)===rate)last[1]=b;else out.push(rate===1?[a,b]:[a,b,rate]);};
- for(const id of p.order){const b=p.beats.find(x=>x.id===id);if(!b)continue;const rate=beatSpeed(p,id);let cursor=b.start;for(const [a,z] of cuts.slice().sort((a,b)=>a[0]-b[0])){if(z<=cursor||a>=b.end)continue;if(a>cursor)push(cursor,Math.min(a,b.end),rate);cursor=Math.max(cursor,z);}if(cursor<b.end)push(cursor,b.end,rate);}return out;
+ for(const id of p.order){const b=p.beats.find(x=>x.id===id);if(!b)continue;const rate=beatSpeed(p,id);let cursor=b.start;for(const [a,z] of cuts.slice().sort((a,b)=>a[0]-b[0])){if(z<=cursor||a>=b.end)continue;if(a>cursor)push(cursor,Math.min(a,b.end),rate);cursor=Math.max(cursor,z);}if(cursor<b.end)push(cursor,b.end,rate);}return out.filter(([a,b,r=1])=>(b-a)/r>=1/30);
 }
 export const editedDuration=p=>timeline(p).reduce((n,[a,b,r=1])=>n+(b-a)/r,0);
 export const sourceToEdited=(p,t)=>{let offset=0;for(const [a,b,r=1] of timeline(p)){if(t>=a&&t<b)return offset+(t-a)/r;offset+=(b-a)/r;}return null;};
