@@ -14,8 +14,8 @@ final class Store {
     var projects: [Project] = []
     var style = Style()
     var toast: Toast?
-    /// Style settings changed by a correction in this session. Shown with a green outline.
-    var learned: Set<String> = []
+    /// Style settings a correction changed in this session, per project. Shown with a green outline in that project's editor.
+    var learned: [UUID: Set<String>] = [:]
 
     @ObservationIgnored private let fileURL: URL
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -121,37 +121,66 @@ final class Store {
 
     // MARK: Edits that teach the style
 
-    /// Records a keep or cut and updates the style when the choice goes against its default.
+    /// The style a project's defaults come from: its own copy, or the shared one for documents saved before projects had one.
+    func style(for id: UUID) -> Style { project(id)?.style ?? style }
+
+    /// Records a keep or cut. When the choice goes against the default, the style learns from it: the project being edited
+    /// and future imports change, other existing projects keep the style they were cut with.
     func decide(_ segment: Segment, _ decision: Decision, in id: UUID) {
-        let wasDefault = EditEngine.defaultDecision(for: segment, style: project(id)?.style ?? style)
-        update(id) { $0.decisions[segment.id] = decision }
+        let current = style(for: id)
+        let wasDefault = EditEngine.defaultDecision(for: segment, style: current)
+        var lesson: Lesson?
 
         switch segment.kind {
         case .aside:
-            if decision == .keep, style.asides == .trim {
-                style.asides = .keep
-                learn("asides", "Asides: Keep", "Future asides will be suggested as keep.")
-            } else if decision == .cut, style.asides == .keep {
-                style.asides = .trim
-                learn("asides", "Asides: Trim", "Future asides will be suggested as cut.")
+            if decision == .keep, current.asides == .trim {
+                lesson = Lesson(key: "asides", title: "Asides: Keep", message: "Future asides will be suggested as keep.") { $0.asides = .keep }
+            } else if decision == .cut, current.asides == .keep {
+                lesson = Lesson(key: "asides", title: "Asides: Trim", message: "Future asides will be suggested as cut.") { $0.asides = .trim }
             }
         case .pause:
-            if decision == .cut, wasDefault == .keep, style.pauses != .tightest {
-                style.pauses = segment.duration >= Style.Pauses.tight.threshold ? .tight : .tightest
-                learn("pauses", "Pauses: \(style.pauses.label)",
-                      "Silences over \(String(format: "%.2g", style.pauses.threshold))s will be cut by default.")
+            if decision == .cut, wasDefault == .keep, current.pauses != .tightest {
+                let next: Style.Pauses = segment.duration >= Style.Pauses.tight.threshold ? .tight : .tightest
+                lesson = Lesson(key: "pauses", title: "Pauses: \(next.label)",
+                                message: "Silences over \(String(format: "%.2g", next.threshold))s will be cut by default.") { $0.pauses = next }
             } else if decision == .keep, wasDefault == .cut {
                 keptPauses += 1
-                if keptPauses >= 2, style.pauses != .natural {
+                if keptPauses >= 2, current.pauses != .natural {
                     keptPauses = 0
-                    style.pauses = style.pauses == .tightest ? .tight : .natural
-                    learn("pauses", "Pauses: \(style.pauses.label)",
-                          "Only silences over \(String(format: "%.2g", style.pauses.threshold))s will be cut by default.")
+                    let next: Style.Pauses = current.pauses == .tightest ? .tight : .natural
+                    lesson = Lesson(key: "pauses", title: "Pauses: \(next.label)",
+                                    message: "Only silences over \(String(format: "%.2g", next.threshold))s will be cut by default.") { $0.pauses = next }
                 }
             }
         default:
             break
         }
+        apply(lesson, in: id) { $0.decisions[segment.id] = decision }
+    }
+
+    /// Something a correction teaches the style.
+    private struct Lesson {
+        var key: String
+        var title: String
+        var message: String
+        var change: (inout Style) -> Void
+    }
+
+    /// Makes an edit and, in the same step so Undo takes both back together, applies what it taught.
+    private func apply(_ lesson: Lesson?, in id: UUID, edit: (inout Project) -> Void) {
+        let base = style(for: id)
+        update(id) { project in
+            edit(&project)
+            if let lesson {
+                var own = project.style ?? base
+                lesson.change(&own)
+                project.style = own
+            }
+        }
+        guard let lesson else { return }
+        lesson.change(&style)
+        learned[id, default: []].insert(lesson.key)
+        toast = Toast(title: lesson.title, message: lesson.message)
         save()
     }
 
@@ -199,34 +228,32 @@ final class Store {
 
     func move(beat beatID: String, to index: Int, in id: UUID) {
         guard let project = project(id), let from = project.order.firstIndex(of: beatID), from != index else { return }
-        update(id) {
+        var lesson: Lesson?
+        if index < from, style(for: id).order == .asShot {
+            lesson = Lesson(key: "order", title: "Order: Your way", message: "Payoff beats will be suggested earlier.") { $0.order = .yourWay }
+        }
+        apply(lesson, in: id) {
             $0.order.remove(at: from)
             $0.order.insert(beatID, at: min(max(0, index), $0.order.count))
         }
-        if index < from, style.order == .asShot {
-            style.order = .yourWay
-            learn("order", "Order: Your way", "Payoff beats will be suggested earlier.")
-        }
     }
 
+    /// Sets a beat's speed. Speeding up a second beat teaches the style to pace briskly.
     func setPace(_ rate: Double, beat beatID: String, in id: UUID) {
-        update(id) { $0.pace[beatID] = abs(rate - 1) < 0.005 ? nil : rate }
-    }
-
-    /// Called when a pacing drag ends.
-    func paceEdited(in id: UUID) {
         guard let project = project(id) else { return }
-        let faster = project.pace.values.filter { $0 > 1.04 }.count
-        if faster >= 2, style.pace == .natural {
-            style.pace = .brisk
-            learn("pace", "Pace: Brisk", "Slow beats will be sped up by default.")
+        var paces = project.pace
+        paces[beatID] = abs(rate - 1) < 0.005 ? nil : rate
+        var lesson: Lesson?
+        if paces.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural {
+            lesson = Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }
         }
+        apply(lesson, in: id) { $0.pace = paces }
     }
 
-    private func learn(_ key: String, _ title: String, _ message: String) {
-        learned.insert(key)
-        toast = Toast(title: title, message: message)
-        save()
+    /// Kept for callers that finish a pacing gesture; `setPace` already does the learning.
+    func paceEdited(in id: UUID) {
+        guard let project = project(id), project.pace.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural else { return }
+        apply(Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }, in: id) { _ in }
     }
 
     func show(_ title: String, _ message: String) {

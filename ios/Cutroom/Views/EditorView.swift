@@ -139,7 +139,7 @@ struct EditorView: View {
                     .padding(.top, 4)
             }
 
-            StyleChips(showStyle: $showStyle, projectStyle: project.style)
+            StyleChips(showStyle: $showStyle, projectStyle: project.style, learned: store.learned[projectID] ?? [])
 
             Group {
                 switch tab {
@@ -267,6 +267,7 @@ struct StyleChips: View {
     @Environment(Store.self) private var store
     @Binding var showStyle: Bool
     var projectStyle: Style? = nil
+    var learned: Set<String> = []
     private var displayedStyle: Style { projectStyle ?? store.style }
 
     var body: some View {
@@ -284,7 +285,7 @@ struct StyleChips: View {
     }
 
     private func chip(_ key: String, _ icon: String, _ color: Color, _ title: String, _ value: String) -> some View {
-        let learned = store.learned.contains(key)
+        let isLearned = learned.contains(key)
         return Button { showStyle = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon)
@@ -298,8 +299,8 @@ struct StyleChips: View {
             .padding(.leading, 3)
             .padding(.trailing, 10)
             .frame(height: 28)
-            .background(learned ? Theme.keptSoft : Color(hex: 0x211A16, alpha: 0.06), in: Capsule())
-            .overlay(Capsule().strokeBorder(learned ? Theme.kept : .clear, lineWidth: 1.5))
+            .background(isLearned ? Theme.keptSoft : Color(hex: 0x211A16, alpha: 0.06), in: Capsule())
+            .overlay(Capsule().strokeBorder(isLearned ? Theme.kept : .clear, lineWidth: 1.5))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), \(value)")

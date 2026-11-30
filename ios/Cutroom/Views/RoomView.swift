@@ -88,15 +88,20 @@ struct RoomView: View {
         .onChange(of: picked) { _, item in
             guard let item else { return }
             picked = nil
+            // Go to the import screen now. Photos can take several seconds to hand over a large video.
+            importer.prepare()
+            path.append(.importing)
             Task {
                 do {
                     guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
-                        store.show("Couldn’t open that video", "Try another one, or use Files.")
+                        importer.fail("Photos couldn’t hand over that video. Try another one, or use Files.")
                         return
                     }
-                    begin(movie.url, name: nil)
+                    // The creator may have backed out while waiting.
+                    guard path.last == .importing else { try? FileManager.default.removeItem(at: movie.url); return }
+                    importer.start(source: movie.url, name: nil, store: store)
                 } catch {
-                    store.show("Couldn’t open that video", error.localizedDescription)
+                    importer.fail(error.localizedDescription)
                 }
             }
         }
@@ -284,7 +289,9 @@ struct StyleSheet: View {
                         ForEach(Style.Pace.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(settings.wrappedValue.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
+                    Text(projectID == nil
+                         ? (settings.wrappedValue.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
+                         : "Brisk speeds up the beats spoken slower than the rest, to at most 1.25×. Natural plays every beat as recorded. Switching replaces speeds you set in Pacing.")
                 }
                 Section {
                     Picker("Pauses", selection: settings.pauses) {
@@ -305,7 +312,9 @@ struct StyleSheet: View {
                         ForEach(Style.Order.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(settings.wrappedValue.order == .yourWay ? "On a new cut, the beat with the strongest line is moved to second." : "New cuts keep the order you recorded.")
+                    Text(projectID == nil
+                         ? (settings.wrappedValue.order == .yourWay ? "On a new cut, the beat with the strongest line is moved to second." : "New cuts keep the order you recorded.")
+                         : "Your way moves the beat with the strongest line to second. As shot restores the recorded order. Switching replaces an order you set in Story.")
                 }
             }
             .pickerStyle(.segmented)
