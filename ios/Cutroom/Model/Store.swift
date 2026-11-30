@@ -178,10 +178,17 @@ final class Store {
                     project.beats[b].segments[s].text = corrected
                 }
             }
-            if let opener = project.openerCandidate {
-                project.openerCandidate?.text = project.beats.flatMap(\.segments)
-                    .filter { $0.kind != .pause && $0.start >= opener.start - 0.001 && $0.end <= opener.end + 0.001 }
-                    .map(\.text).joined(separator: " ")
+            if var opener = project.openerCandidate {
+                var pieces: [String] = []
+                for beat in project.beats {
+                    for segment in beat.segments {
+                        if segment.kind != .pause && segment.start >= opener.start - 0.001 && segment.end <= opener.end + 0.001 {
+                            pieces.append(segment.text)
+                        }
+                    }
+                }
+                opener.text = pieces.joined(separator: " ")
+                project.openerCandidate = opener
             }
         }
     }
