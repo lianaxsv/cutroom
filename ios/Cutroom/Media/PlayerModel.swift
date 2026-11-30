@@ -80,9 +80,10 @@ final class PlayerModel {
             if let anchor { target = min(EditEngine.nextEditTime(fromSource: anchor, in: newClips), max(0, duration - 0.05)) }
             time = target
             player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-            if wasPlaying { player.play() } else { isPlaying = false }
+            if wasPlaying { play() } else { isPlaying = false }
         } catch {
             player.replaceCurrentItem(with: nil)
+            editItem = nil
             clips = []
             duration = 0
             isPlaying = false
@@ -110,6 +111,7 @@ final class PlayerModel {
 
     func seek(to editTime: Double) {
         if isPreviewing { endPreview() }
+        guard isReady else { return }
         let target = min(max(0, editTime), max(0, duration - 0.02))
         time = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -145,8 +147,9 @@ final class PlayerModel {
         isPreviewing = false
         isPlaying = false
         player.pause()
-        if restore, let editItem {
+        if restore {
             player.replaceCurrentItem(with: editItem)
+            guard editItem != nil else { time = 0; return }
             player.seek(to: CMTime(seconds: resumeTime, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             time = resumeTime
         }

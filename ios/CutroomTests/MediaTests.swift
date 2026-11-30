@@ -118,7 +118,13 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(model.clips, changed)
         XCTAssertTrue(model.player.currentItem?.asset is AVComposition)
         XCTAssertEqual(model.duration, 2, accuracy: 0.01)
+        XCTAssertTrue(model.isPlaying)
         model.pause()
+        model.load(media, clips: [])
+        model.preview(source: 20...22)
+        model.seek(to: 1)
+        XCTAssertFalse(model.isPreviewing)
+        XCTAssertNil(model.player.currentItem, "An empty edit must not restore an obsolete composition")
     }
 
     /// Share of near-white pixels in the caption band.
