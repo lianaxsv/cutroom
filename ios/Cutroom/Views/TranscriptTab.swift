@@ -305,10 +305,12 @@ private struct TranscriptCorrection: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Transcript") {
+                Section {
                     TextEditor(text: $text)
                         .frame(minHeight: 140)
                         .accessibilityLabel("Correct transcript text")
+                } header: {
+                    Text("Transcript")
                 } footer: {
                     Text("Updates the transcript and exported captions. The recorded voice and cut timing stay the same.")
                 }
