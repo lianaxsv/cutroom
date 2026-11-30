@@ -168,6 +168,47 @@ final class AnalyzerTests: XCTestCase {
         XCTAssertEqual(reloaded.style, store.style)
         XCTAssertEqual(reloaded.projects[0].decisions["genetics-2"], .keep)
     }
+    /// A correction changes the project it was made in (so its chips and remaining suggestions follow) and future imports,
+    /// in one step, and leaves other projects alone.
+    @MainActor func testCorrectionTeachesTheProjectBeingEdited() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(fileURL: url)
+        store.add(Fixture.project()); store.add(Fixture.project())
+        let other = store.projects[1], current = store.projects[0]
+        XCTAssertEqual(current.style?.asides, .trim)
+
+        store.decide(current.beat("genetics")!.segments[2], .keep, in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.asides, .keep)
+        XCTAssertEqual(store.style.asides, .keep)
+        XCTAssertEqual(store.project(other.id)?.style?.asides, .trim)
+        XCTAssertEqual(store.learned[current.id], ["asides"])
+        XCTAssertNil(store.learned[other.id])
+
+        // Cutting the 0.3s pause tightens this project, so its other short pauses now default to cut.
+        let before = EditEngine.cutCount(in: store.project(current.id)!, style: store.style)
+        store.decide(current.beat("adenosine")!.segments[2], .cut, in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.pauses, .tightest)
+        XCTAssertEqual(EditEngine.cutCount(in: store.project(current.id)!, style: store.style), before + 1)
+
+        // Reordering and pacing label the project too, without re-running the automatic reorder or speeds.
+        store.move(beat: "crash", to: 1, in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.order, .yourWay)
+        XCTAssertEqual(store.project(current.id)?.order.prefix(3), ["hook", "crash", "adenosine"])
+        store.setPace(1.2, beat: "block", in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.pace, .natural)
+        store.setPace(1.15, beat: "genetics", in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.pace, .brisk)
+        XCTAssertEqual(store.project(current.id)?.pace, ["block": 1.2, "genetics": 1.15])
+        XCTAssertEqual(store.project(other.id)?.style, other.style)
+
+        // A project that already keeps asides learns nothing new from another keep.
+        store.toast = nil
+        store.clearDecision("genetics-2", in: current.id)
+        store.decide(current.beat("genetics")!.segments[2], .keep, in: current.id)
+        XCTAssertNil(store.toast)
+    }
+
     @MainActor func testLearningDoesNotChangeAnotherProject() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: url) }
