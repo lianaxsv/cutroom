@@ -1,0 +1,46 @@
+name: Check native iPhone app
+on:
+  push:
+    branches: [feature/cutroom-app, main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select an installed iPhone simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available -j > /tmp/devices.json
+          python3 - <<'PY'
+          import json, os
+          devices = json.load(open('/tmp/devices.json'))['devices']
+          phones = [d for runtime, rows in devices.items() if 'iOS-26' in runtime for d in rows if d['name'].startswith('iPhone')]
+          if not phones:
+              raise SystemExit('No installed iOS 26 iPhone simulator')
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('CUTROOM_SIMULATOR=' + phones[0]['udid'] + '\n')
+          PY
+      - name: Test native model, real media, preview transitions and UI
+        run: |
+          set -o pipefail
+          xcodebuild test -project ios/Cutroom.xcodeproj -scheme Cutroom \
+            -destination "platform=iOS Simulator,id=$CUTROOM_SIMULATOR" \
+            -parallel-testing-enabled NO -resultBundlePath NativeTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee native-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-test-results
+          path: |
+            NativeTests.xcresult
+            native-tests.log

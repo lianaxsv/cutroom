@@ -1,0 +1,109 @@
+/* Cutroom's Figma mobile layout, with live footage in place of sample stills. */
+.cr-phone{width:100%;max-width:430px;height:100vh;height:100dvh;max-height:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-shadow:none;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;background:#f9f6f0}
+.cr-phone header{height:53px;grid-template-columns:70px minmax(0,1fr) 65px;padding:0 9px}.cr-phone header b{font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:22px}.cr-phone header .back{display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:8px 0}.cr-phone .brand{display:flex;justify-content:flex-start;padding:0 20px}.cr-phone .brand strong{font-size:24px;color:#231f1c;display:flex;align-items:center;gap:6px;letter-spacing:-.7px}.cr-icon{vertical-align:middle;flex-shrink:0;display:inline-block;object-fit:contain}.cr-phone main{padding:8px 20px 18px}.cr-phone h1{font-size:28px;line-height:34px;margin:2px 0 6px;letter-spacing:-.45px}.cr-phone h2{font-size:22px;line-height:27px;margin:12px 0 3px;letter-spacing:-.25px}.cr-phone h3{font-size:17px;line-height:22px;margin:12px 0 4px}.cr-phone p{font-size:13px;line-height:18px;margin:4px 0 12px}.cr-phone section{background:#fffdf9;border-color:#e5d8c7;margin:12px 0;padding:15px;border-radius:14px}.cr-phone footer{padding:8px 20px 18px;background:#f9f6f0;flex-shrink:0}.cr-phone footer .primary{margin:0;min-height:48px}.cr-phone .primary{border-radius:12px;font-weight:600}.cr-phone .room-project{padding:0;overflow:hidden;margin:16px 0 24px}.project-poster{position:relative;height:208px;background:#171411}.project-poster img{width:100%;height:100%;object-fit:cover}.project-poster span{position:absolute;top:12px;left:12px;background:#151310c9;color:white;padding:5px 8px;font-size:10px;font-weight:600;border-radius:5px}.project-info{padding:14px 16px 10px;display:flex;flex-direction:column;align-items:flex-start}.project-info h2{margin:0;font-size:22px}.project-info p{margin:5px 0 0}.project-info .primary{align-self:flex-end;width:auto;padding:0 16px;min-height:44px;margin:0}.empty-project{min-height:160px;display:grid;place-content:center;text-align:center}.empty-project img{margin:auto}.cr-phone .style-rows{padding:8px 11px}.style-rows button{display:flex;justify-content:space-between;align-items:center;width:100%;color:#231f1c;border-radius:0;padding:3px 0;min-height:29px;border-bottom:1px solid #e5ddd2}.style-rows button:last-child{border:0}.style-rows span:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#aa3026;margin-right:9px;vertical-align:2px}.style-rows button:nth-child(2) span:before{background:#5e3fa5}.style-rows button:nth-child(3) span:before{background:#235f82}.style-rows small{font-size:13px;font-weight:400}.choose-row{display:flex;align-items:center;gap:13px;min-height:75px;background:#fffdf9;border:1px solid #e5d8c7;border-radius:14px;padding:9px;cursor:pointer}.choose-row>span:nth-child(2){flex:1}.choose-row b{font-size:17px;display:block}.choose-row small{font-size:13px;font-weight:400;display:block;margin-top:4px}.file-icon{width:53px;height:55px;background:#f8e6e1;border-radius:8px;display:grid;place-items:center}.cr-phone .source-note{display:flex;gap:10px;align-items:center;border:0;margin-top:34px;padding:11px}.source-note p{margin:4px 0 0}.source-note b{font-size:14px}.cr-player{height:218px;background:#171411;overflow:hidden}.cr-player>video{width:100%;height:100%;object-fit:contain}.cr-player .controls{background:#151310db;height:42px;gap:8px}.cr-player [data-play]{display:flex;justify-content:center;align-items:center;min-width:30px}.cr-player input[type=range]{height:3px;appearance:none;-webkit-appearance:none;background:#74685f;border-radius:2px}.cr-player input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:white;width:10px;height:3px;border-radius:2px}.cr-phone .prefs{margin:10px 0 14px}.cr-phone .prefs button{font-weight:600;font-size:14px}.cr-phone .import-card{margin:18px 0;padding:15px}.import-card h2{margin:0 0 5px}.import-card progress{height:7px;border:0;border-radius:8px;overflow:hidden;background:#e5ddd2}.import-card progress::-webkit-progress-bar{background:#e5ddd2}.import-card progress::-webkit-progress-value{background:#aa3026}.status-row{display:flex;align-items:center;gap:10px;font-weight:600;border-radius:10px;padding:10px 12px;margin:7px 0;background:#fffdf9;min-height:39px}.cr-phone .success{background:#e1f0e7;color:#216b4b;display:flex;align-items:center;gap:10px}.center-note{text-align:center;margin:34px 0 10px!important}.cr-phone .legend{gap:8px;margin-bottom:7px}.cr-phone .legend .tag{width:68px;text-align:center;padding:4px 6px;line-height:15px}.cr-transcript{padding:8px 0 10px;border-bottom:1px solid #e5ddd2}.cr-transcript .between{height:22px}.cr-transcript .between button{font-size:11px;padding:0;color:#74685f;min-height:20px}.cr-transcript textarea{border:0;background:transparent;width:100%;resize:vertical;padding:0;font:400 16px/23px Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#231f1c;display:block;min-height:23px}.cr-transcript button:not(.between button){min-height:32px;padding:6px 13px;margin-top:4px}.manual{border:1px solid #e5ddd2;border-radius:10px;padding:10px;margin-top:12px}.manual summary{font-weight:600;color:#aa3026}.manual input{margin:8px 0}.cr-phone .review-card{padding:0 13px 12px;overflow:hidden;margin:12px 0 20px}.review-poster{height:105px;margin:0 -13px 10px;padding:0;width:calc(100% + 26px);display:block;border-radius:0;overflow:hidden}.review-poster img{width:100%;height:100%;object-fit:cover}.review-card h3{margin:6px 0}.review-actions{display:flex;gap:16px}.review-actions button{flex:1;min-height:48px;display:flex;gap:7px;align-items:center;justify-content:center}.cut-button{background:#f8e6e1!important;color:#aa3026}.keep-button{background:#e1f0e7!important;color:#216b4b}.cr-phone .review-nav{display:flex;justify-content:space-between;padding:0;border:0;margin:6px 0;background:transparent;align-items:center}.cr-story{display:flex;overflow-x:auto;gap:8px;scrollbar-width:none;margin-top:8px}.story-card{flex:0 0 81px;min-height:105px;padding:5px;background:#fbf0cf;border-radius:9px;text-align:center;display:flex;flex-direction:column}.story-card:nth-child(3n+2){background:#e6f1f7}.story-card:nth-child(3n){background:#eee8fa}.story-card .drag{height:43px;width:100%;padding:0;min-height:0;border-radius:7px;overflow:hidden;cursor:grab}.story-card .drag img{width:100%;height:100%;object-fit:cover}.story-card b,.story-card small{display:block;font-size:11px;line-height:15px;margin:3px 0}.story-card button:not(.drag){min-height:22px;padding:0 8px}.cr-phone .comparison .player{height:189px;border-radius:0}.cr-phone .comparison b{margin:10px 12px 0}.cr-phone .transcript-warning{background:#fff4db;border-color:#d7b569}.cr-phone .transcript-warning p{overflow-wrap:anywhere}.cr-phone nav{height:57px;padding:0 20px;background:#f9f6f0}.cr-phone nav img{width:21px;height:21px}.cr-phone .portrait img{width:100%;height:100%;object-fit:cover}
+@media(min-width:500px){.cr-phone{height:min(844px,100dvh);max-width:390px;border-radius:20px;padding-top:32px;padding-bottom:12px;box-shadow:0 0 30px #231f1c15}}
+@media(max-height:640px){.cr-player{height:180px}.cr-phone footer{padding-bottom:8px}}
+.cr-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:15px 0 12px}.cr-compare-grid section{min-width:0}.cr-compare-grid .player{height:189px;border-radius:0}.cr-compare-grid .controls{padding:0 5px;gap:4px}.cr-compare-grid .controls small{font-size:9px}.cr-compare-grid .controls input{display:none}.cr-phone .export-options{padding:13px 14px;background:#fffdf9}.cr-phone .sheet{padding:20px 20px 32px;border-radius:24px 24px 0 0;margin:0}.sheet-handle{width:38px;height:4px;background:#e5ddd2;margin:-11px auto 8px;border-radius:3px}.cr-phone .sheet p{font-size:16px;line-height:23px}.cr-phone .sheet .actions{margin-top:30px}.cr-phone .sheet .actions button{min-height:48px}
+.cr-transcript textarea{resize:none;overflow:hidden}.cr-phone nav button:hover{background:transparent}.cr-phone .legend .tag{font-weight:600}.cr-phone .phone button{touch-action:manipulation}
+.live-preview>.between{padding:0 2px 6px}.live-pending{display:grid;place-items:center;text-align:center;padding:20px;color:white}.live-pending p{color:#ddd}.live-pending button{color:white}.cr-phone .edit-status{font-size:11px;margin:-7px 0 12px;color:#74685f}.cr-phone input[data-pace]{touch-action:none;appearance:auto;-webkit-appearance:slider-vertical}
+
+/* Refined Figma layout: the video and transcript are the primary content. */
+.cr-phone{color:#231f1c;background:#f9f6f0;max-width:430px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.cr-phone header{grid-template-columns:65px minmax(0,1fr) 58px;gap:4px;height:53px}
+.cr-phone header b{font-weight:600;line-height:22px;text-align:center;letter-spacing:-.35px}
+.cr-phone header button{font-size:14px;font-weight:600;padding:0 2px;white-space:nowrap;min-height:44px}
+.cr-phone main{padding:8px 20px 18px}
+.cr-phone h1{font-weight:700;letter-spacing:-.5px;line-height:34px}
+.cr-phone h2{font-weight:700;font-size:22px;line-height:27px;margin:11px 0 3px}
+.cr-phone h3{font-weight:600;font-size:17px;line-height:22px}
+.cr-phone p{font-size:13px;line-height:18px;color:#625750}
+.cr-phone section,.cr-phone .change{background:#fff;border:1px solid #e5ddd2}
+.cr-player{border-radius:15px;height:218px;position:relative}
+.cr-player video{height:100%;width:100%;object-fit:contain}
+.live-preview{position:relative}
+.preview-label{position:absolute;z-index:1;top:9px;left:9px;pointer-events:none;background:#1513109c;border-radius:6px;padding:3px 7px}
+.preview-label small{color:white;font-size:10px;font-weight:600;line-height:14px}
+.cr-phone .prefs{display:grid;grid-template-columns:1fr 1.08fr 1.15fr;gap:6px;margin:10px 0 12px}
+.cr-phone .prefs button{line-height:19px;padding:7px 6px;min-height:34px;font-size:14px;border-radius:10px}
+.cr-phone .prefs button small{font-size:11px;line-height:15px}
+.cr-phone .edit-status{font-size:11px;line-height:15px;margin:-7px 0 5px}
+.transcript-heading,.review-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.transcript-heading h2,.review-heading h2{margin:0}
+.transcript-heading .scan-link{font-size:12px;min-height:32px;padding:3px 0;white-space:nowrap}
+.cr-phone .annotation-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:9px 0 11px}
+.cr-phone .annotation-legend .tag{width:auto;min-height:25px;display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 2px;font-size:11px;line-height:15px}
+.annotation-legend .tag span{font-size:10px;border-radius:8px;background:#ffffff75;padding:0 4px}
+.cr-transcript{border-bottom:1px solid #e5ddd2;padding:9px 0 11px}
+.beat-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;min-height:17px}
+.beat-meta>small{font:600 11px/15px Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:#74685f}
+.beat-meta>div{display:flex;align-items:center;gap:8px}
+.cr-phone .beat-meta button{font-size:11px;line-height:15px;min-height:25px;margin:0;padding:0;color:#74685f}
+.cr-phone .beat-meta .edit-beat{font-size:15px;min-width:24px;color:#aa3026}
+.transcript-copy{font-size:16px;line-height:24px;color:#231f1c;overflow-wrap:anywhere}
+.cr-phone .cr-transcript .word-highlight{display:inline;vertical-align:baseline;white-space:normal;font:600 14px/20px Inter,-apple-system,BlinkMacSystemFont,sans-serif;padding:3px 9px;margin:1px 2px 1px 0;min-height:27px;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.cr-phone .word-highlight.filler{background:#fbf0cf;color:#78510e}
+.cr-phone .word-highlight.pause{background:#eee8fa;color:#5e3fa5}
+.cr-phone .word-highlight.retake{background:#f8e6e1;color:#aa3026}
+.cr-phone .word-highlight.aside{background:#e6f1f7;color:#235f82}
+.cr-phone .word-highlight.removed{opacity:.55;text-decoration:line-through}
+.cr-phone .cr-transcript textarea{background:white;border:1px solid #e5ddd2;border-radius:9px;padding:9px;line-height:23px}
+.cr-phone .manual{margin:14px 0 2px;border:0;border-top:1px solid #e5ddd2;border-radius:0;padding:10px 0;font-size:13px}
+.cr-phone .manual summary{color:#625750;font-weight:500}
+.transcript-next{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 0}
+.no-highlights{padding:12px 14px;border:1px solid #e5ddd2;background:white;border-radius:11px;margin:10px 0}
+.no-highlights p{margin:5px 0 0}
+.cr-phone .review-card{margin:12px 0 22px;border-radius:14px;padding:0 13px 13px}
+.cr-phone .review-card .review-poster{height:105px;margin-bottom:10px}
+.cr-phone .review-card .tag{width:68px;text-align:center;line-height:15px}
+.cr-phone .review-card h3{margin:6px 0 4px;font-size:17px}
+.cr-phone .review-card p{margin:3px 0 0}
+.review-actions .keep-button{background:#e4f2e9!important;color:#246c47}
+.cr-phone .review-nav{margin-top:4px}
+.review-nav button{font-size:12px;padding:5px 0}
+.review-nav small{font-size:10px}
+.cr-phone .cr-story{margin:8px 0 2px}
+.story-card{position:relative;min-height:105px;justify-content:flex-start;border:1px solid transparent}
+.story-card .drag{height:43px;min-height:43px}
+.story-card b{margin:4px 0 0}
+.story-card small{margin:2px 0 0}
+.story-card>div:last-child{display:flex;justify-content:space-around}
+.story-card>div:last-child button{font-size:16px;min-width:26px;color:#74685f}
+.cr-phone .alternate-takes{padding:11px;margin:12px 0}
+.alternate-takes h3{margin:0 0 9px}
+.take-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.take-card{display:flex;align-items:center;gap:7px;padding:6px;min-width:0;border:1px solid #e5ddd2;background:#f9f6f0;text-align:left;color:#231f1c}
+.take-card.selected{background:#f8e6e1;border-color:#aa3026}
+.take-card img{width:37px;height:65px;object-fit:cover;border-radius:6px;flex:none}
+.take-card span{min-width:0;display:flex;flex-direction:column;gap:4px}
+.take-card b,.take-card small{font-size:11px;line-height:15px}
+.take-card small{color:#74685f}
+.cr-phone .pacing-card{padding:12px 10px;margin:12px 0 17px}
+.cr-phone .pacing-card .between{margin-bottom:8px}
+.cr-phone .pacing-card label b{font-size:12px;color:#aa3026;font-weight:600}
+.cr-phone .pacing-card label small{font-size:11px;color:#625750}
+.cr-phone .pacing-actions{gap:8px}
+.cr-phone .pacing-actions button{min-height:44px;background:white;border:1px solid #e5ddd2;color:#231f1c}
+.cr-phone .pacing-actions .primary{background:#aa3026;color:#fff;border-color:#aa3026}
+.cr-phone .cr-compare-grid section{border-radius:14px}
+.cr-compare-grid .cr-player video{object-fit:cover}
+.cr-compare-grid .controls{background:transparent;inset:0;height:100%;justify-content:center;pointer-events:none}
+.cr-compare-grid .controls button{pointer-events:auto;min-height:30px;border-radius:50%;background:#151310c9}
+.cr-compare-grid .controls small{display:none}
+.cr-phone .cr-compare-grid section>div:last-child{padding:10px 12px!important}
+.cr-phone .cr-compare-grid section p{margin:3px 0 0}
+.cr-phone .success{background:#e4f2e9;color:#246c47}
+.cr-phone .polished-change{display:flex;align-items:center;gap:9px;padding:8px 9px;min-height:54px;border-radius:9px;margin:5px 0}
+.polished-change>div:nth-child(2){flex:1;min-width:0}
+.polished-change b,.polished-change small{display:block}
+.polished-change b{font-weight:600;line-height:19px}
+.polished-change small{font-size:13px;font-weight:400;line-height:18px;color:#625750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.change-icon{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;flex:none;color:#151310}
+.polished-change button{min-width:70px}
+.cr-phone .overlay{background:#151310ed}
+.cr-phone .sheet{background:white;border-radius:24px 24px 0 0;padding:20px 20px 32px}
+.cr-phone .sheet .actions button:first-child{background:white;color:#231f1c}
+.cr-phone nav{height:57px;border-top:1px solid #e5ddd2}
+.cr-phone nav button{font-size:11px;font-weight:600;line-height:15px}
+.cr-phone nav button.active{color:#aa3026}
+.cr-phone footer .primary{min-height:48px}
+@media(max-width:350px){.cr-phone main{padding-left:14px;padding-right:14px}.cr-phone header{grid-template-columns:57px minmax(0,1fr) 53px}.cr-phone header b{font-size:15px}.cr-phone .prefs button{font-size:12px}}

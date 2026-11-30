@@ -1,0 +1,7 @@
+// Shared build settings. To sign with your own Apple ID without touching this file,
+// create ios/Local.xcconfig (git-ignored) with:
+//   DEVELOPMENT_TEAM = YOURTEAMID
+//   CUTROOM_BUNDLE_ID = edu.upenn.cis4120.cutroom.yourname
+CUTROOM_BUNDLE_ID = edu.upenn.cis4120.cutroom
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
