@@ -4,6 +4,12 @@ A mobile-first transcript-based video editing prototype for CIS 4120. The applic
 
 Development changes are reviewed through pull requests.
 
+## Native iPhone app
+
+`ios/` holds a native SwiftUI version that runs on the phone by itself: open `ios/Cutroom.xcodeproj` in Xcode, pick your iPhone, press Run. It imports a video from Photos or Files, transcribes it, suggests cuts, and plays and exports the real edited video with no Mac server. Setup, features, tests, limits and AI disclosure are in [ios/README.md](ios/README.md).
+
+The browser prototypes below are unchanged.
+
 ## Real-video iPhone editor
 
 The original React/Vite sample prototype is preserved. The real-video editor uses the same design tokens and workflow and runs on a local computer over Wi-Fi. It does not require an API key or cloud storage.
