@@ -69,7 +69,7 @@ cd ios
 xcodebuild test -project Cutroom.xcodeproj -scheme Cutroom -destination 'platform=iOS Simulator,name=iPhone 17e' CODE_SIGNING_ALLOWED=NO
 ```
 
-27 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
+33 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
 
 **Unit tests (`CutroomTests`)**
 
@@ -141,3 +141,23 @@ Claude (Anthropic), running as Claude Code, wrote this iOS app, its tests and th
 - Added preview restoration/playback, cross-project style isolation, and transcript/caption persistence regressions. `.github/workflows/ios.yml` runs Xcode simulator tests including the existing real-media and UI tests. See its run result for verification; a source edit alone is not evidence of passing tests. Actual iPhone speech recognition still needs hardware verification.
 
 AI assistance for this follow-up: OpenAI ChatGPT/Codex reviewed and changed the native player, project defaults, transcript correction UI, regression tests and CI configuration. These changes were prepared in a Linux workspace; native execution is delegated to the macOS GitHub Actions job.
+
+## Second follow-up: review of the merged branch
+
+Checked after the native app was merged into `feature/cutroom-app` together with the follow-up fixes above. Everything was built and run locally on the iPhone 17e and iPhone 17 Pro simulators, not only in CI.
+
+Fixed:
+
+- **Corrections now teach the cut being edited again.** After styles became per project, keeping an aside or cutting a short pause changed only the default for new cuts, so the chips in the editor stopped changing and the cut's other suggestions did not follow. A correction now updates the project it was made in and the default for new cuts, in one undoable step. Other existing projects are still left alone.
+- The green "learned" outline on a chip is tracked per project, so it no longer appears in projects where nothing was learned.
+- **Backing out of an import could leave a broken project.** Leaving during the last step added a project whose video copy had just been deleted. A cancelled import now adds nothing, removes its copy, and cannot change the screen of a newer import.
+- **Choosing a video from Photos gave no feedback** while Photos handed it over, which takes seconds for a large or iCloud-only video. The import screen now opens immediately.
+- A video picked from Photos is moved into the library instead of being copied twice.
+- Players are registered weakly, so discarded ones no longer accumulate.
+- The per-cut style sheet says that switching Pace or Order replaces speeds or an order set by hand.
+
+Added tests: a correction teaching its own project and not another; the whole import pipeline on a real file, including backing out at four different moments and replacing a running import; UI checks for the chip following a correction, "Edit text", and the per-cut style sheet leaving the Room default alone. The six-video import run was repeated and passes.
+
+Still not verified: anything on a physical iPhone, including on-device speech recognition. The first import on a phone may also need a one-time download of the speech model.
+
+AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, reviewed the merged branch, made these changes and ran the tests locally in the iOS Simulator.

@@ -86,6 +86,8 @@ final class WalkthroughTests: XCTestCase {
             guardCount += 1
         }
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'suggestions reviewed'")).firstMatch.waitForExistence(timeout: 5))
+        // Cutting a pause the style would have kept taught this project: its chip says so.
+        XCTAssertTrue(app.buttons["Pauses, Tightest"].exists, "the Pauses chip follows the correction")
         shot("review-done")
 
         // Story: drag the last visible beat onto the second, then pick the cold open.
@@ -184,6 +186,29 @@ final class WalkthroughTests: XCTestCase {
         element("popover-Cut").tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
         shot("edges-manual-cut")
+
+        // Correct the wording of a line. The text changes; nothing else does.
+        lines.element(boundBy: 1).press(forDuration: 0.7)
+        XCTAssertTrue(element("correctTranscript").waitForExistence(timeout: 5))
+        element("correctTranscript").tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        shot("edges-edit-text")
+        editor.tap()
+        editor.typeText(" Corrected")
+        app.buttons["Save"].tap()
+        // The cursor starts at the front of the line, so the typed word joins its first word.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Corrected'")).firstMatch.waitForExistence(timeout: 5),
+                      "the corrected text shows in the transcript")
+        XCTAssertTrue(element("playPause").isHittable, "the editor is usable again after the sheet closes")
+        shot("edges-text-corrected")
+
+        // The style sheet opened from a chip changes this cut only.
+        app.buttons["Pauses, Tight"].tap()
+        XCTAssertTrue(app.navigationBars["This cut’s style"].waitForExistence(timeout: 5))
+        app.buttons["Tightest"].firstMatch.tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Pauses, Tightest"].waitForExistence(timeout: 5))
         tab("compare")
         var guardCount = 0
         while guardCount < 60 {
@@ -200,9 +225,10 @@ final class WalkthroughTests: XCTestCase {
         for name in ["review", "story", "pacing", "compare", "edit", "story", "edit"] { tab(name) }
         element("playPause").tap()
 
-        // Leave and delete, with a confirmation.
+        // Leave and delete, with a confirmation. The Room's own style was not changed by the chip sheet.
         app.buttons["Back to Room"].tap()
         XCTAssertTrue(project.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Pauses, Tight"].exists, "editing one cut's style leaves the default for new cuts alone")
         project.press(forDuration: 1.0)
         app.buttons["Delete"].tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).firstMatch
