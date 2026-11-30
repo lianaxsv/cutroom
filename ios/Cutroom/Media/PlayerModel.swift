@@ -25,7 +25,8 @@ final class PlayerModel {
     @ObservationIgnored private var editItem: AVPlayerItem?
     @ObservationIgnored private var resumeTime: Double = 0
     @ObservationIgnored private var previewGeneration = UUID()
-    @ObservationIgnored private static var active: [ObjectIdentifier: () -> Void] = [:]
+    /// Every live player, held weakly, so starting one can pause the rest. Entries vanish when a player is released.
+    @ObservationIgnored private static let all = NSHashTable<PlayerModel>.weakObjects()
 
     init() {
         player.actionAtItemEnd = .pause
@@ -42,7 +43,7 @@ final class PlayerModel {
                 if self.isPreviewing { self.endPreview() } else { self.isPlaying = false; self.time = self.duration }
             }
         }
-        PlayerModel.active[ObjectIdentifier(self)] = { [weak self] in self?.pause() }
+        PlayerModel.all.add(self)
     }
 
     deinit {
@@ -52,7 +53,7 @@ final class PlayerModel {
 
     func detach() {
         pause()
-        PlayerModel.active[ObjectIdentifier(self)] = nil
+        PlayerModel.all.remove(self)
     }
 
     /// The moment of the source currently on screen.
@@ -94,7 +95,7 @@ final class PlayerModel {
 
     func play() {
         guard isReady else { return }
-        for (id, stop) in PlayerModel.active where id != ObjectIdentifier(self) { stop() }
+        for other in PlayerModel.all.allObjects where other !== self { other.pause() }
         if isPreviewing { endPreview() }
         if time >= duration - 0.08 { seek(to: 0) }
         player.play()
@@ -126,7 +127,7 @@ final class PlayerModel {
     /// Plays a stretch of the untouched source, so a suggested cut can be heard before deciding.
     func preview(source range: ClosedRange<Double>) {
         guard let media else { return }
-        for (id, stop) in PlayerModel.active where id != ObjectIdentifier(self) { stop() }
+        for other in PlayerModel.all.allObjects where other !== self { other.pause() }
         if isPreviewing { endPreview(restore: false) } else { resumeTime = time }
         player.pause()
         let item = AVPlayerItem(asset: media.asset)

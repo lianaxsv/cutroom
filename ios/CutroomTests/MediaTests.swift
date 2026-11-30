@@ -26,6 +26,70 @@ final class MediaTests: XCTestCase {
         XCTAssertEqual(audio.count, 1)
     }
 
+    /// The whole import pipeline on a real file. The Simulator has no speech recognizer, so this lands on the
+    /// pauses-only path; on a device it would transcribe.
+    @MainActor func testImportAddsAProjectAndBackingOutLeavesNothing() async throws {
+        let bundled = try XCTUnwrap(Bundle.main.url(forResource: "sample-caffeine", withExtension: "mp4"))
+        let storeURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: storeURL) }
+        let store = Store(fileURL: storeURL)
+        func mediaFiles() -> Set<String> { Set((try? FileManager.default.contentsOfDirectory(atPath: Store.mediaFolder.path)) ?? []) }
+        func picked() throws -> URL {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("import-\(UUID().uuidString).mp4")
+            try FileManager.default.copyItem(at: bundled, to: url)
+            return url
+        }
+        // Give the Simulator the sample's transcript the way a Mac-made one is supplied (see README), so the run does not
+        // stop at the speech permission prompt, which nothing can answer in a unit test.
+        let sidecars = Store.documents.appendingPathComponent("SimTranscripts", isDirectory: true)
+        try FileManager.default.createDirectory(at: sidecars, withIntermediateDirectories: true)
+        let transcript = try JSONEncoder().encode(SampleProject.words())
+        let made = ["d527.json", "d528.json"].map { sidecars.appendingPathComponent($0) }.filter { !FileManager.default.fileExists(atPath: $0.path) }
+        for url in made { try transcript.write(to: url) }
+        defer { for url in made { try? FileManager.default.removeItem(at: url) } }
+
+        let before = mediaFiles()
+        let importer = ImportModel()
+
+        // Back out straight away, then at a few later moments: nothing may be added and no copy may be left behind.
+        for delay in [0.0, 0.05, 0.3, 0.8] {
+            let source = try picked()
+            importer.start(source: source, name: "clip.mp4", store: store)
+            try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            importer.cancel()
+            try await Task.sleep(nanoseconds: 2_500_000_000)
+            XCTAssertTrue(store.projects.isEmpty, "cancelled after \(delay)s")
+            XCTAssertEqual(mediaFiles(), before, "cancelled after \(delay)s")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: source.path) && delay > 0.3)
+            try? FileManager.default.removeItem(at: source)
+        }
+
+        // Starting a second import while one runs replaces it cleanly.
+        importer.start(source: try picked(), name: "first.mp4", store: store)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        importer.start(source: try picked(), name: "second.mp4", store: store)
+        for _ in 0..<150 where importer.stage != .done && importer.stage != .failed { try await Task.sleep(nanoseconds: 200_000_000) }
+        XCTAssertEqual(importer.stage, .done, importer.error ?? "")
+        XCTAssertEqual(store.projects.count, 1)
+        let project = try XCTUnwrap(store.projects.first)
+        XCTAssertEqual(importer.projectID, project.id)
+        XCTAssertEqual(project.duration, 52.8, accuracy: 0.1)
+        XCTAssertNotNil(project.style)
+        XCTAssertNotNil(store.mediaURL(for: project))
+        #if targetEnvironment(simulator)
+        XCTAssertTrue(EditEngine.suggestions(in: project).contains { $0.segment.kind == .aside }, "the transcript was used")
+        XCTAssertTrue(project.burnCaptions)
+        #endif
+        XCTAssertEqual(mediaFiles().subtracting(before).count, 1, "only the finished import keeps a copy")
+        XCTAssertTrue(importer.fileLabel.hasPrefix("second.mp4"))
+        let segments = project.beats.flatMap(\.segments)
+        XCTAssertEqual(segments.first?.start, 0)
+        XCTAssertEqual(segments.last!.end, project.duration, accuracy: 0.01)
+
+        store.delete(project.id)
+        XCTAssertEqual(mediaFiles(), before)
+    }
+
     func testEverythingCutIsAnError() async throws {
         let media = try await sample()
         XCTAssertThrowsError(try Composer.compose(media, clips: []))
