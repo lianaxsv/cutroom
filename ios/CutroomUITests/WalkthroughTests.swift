@@ -159,7 +159,7 @@ final class WalkthroughTests: XCTestCase {
 
         // Style can be edited directly.
         app.buttons["Asides, Trim"].tap()
-        XCTAssertTrue(app.navigationBars["Style"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Style for new cuts"].waitForExistence(timeout: 5))
         app.buttons["Keep"].firstMatch.tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Asides, Keep"].waitForExistence(timeout: 5))
@@ -248,3 +248,4 @@ final class WalkthroughTests: XCTestCase {
         }
     }
 }
+

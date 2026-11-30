@@ -20,7 +20,7 @@ struct ReviewTab: View {
     private var minor: [(beat: Beat, segment: Segment)] {
         everything.filter {
             $0.segment.kind == .pause && project.decisions[$0.segment.id] == nil
-                && EditEngine.defaultDecision(for: $0.segment, style: store.style) == .keep
+                && EditEngine.defaultDecision(for: $0.segment, style: project.style ?? store.style) == .keep
         }
     }
 
@@ -168,7 +168,7 @@ private struct ReviewCard: View {
     var body: some View {
         let segment = item.segment
         let kind = segment.kind ?? .pause
-        let suggested = EditEngine.defaultDecision(for: segment, style: store.style)
+        let suggested = EditEngine.defaultDecision(for: segment, style: project.style ?? store.style)
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomLeading) {
                 Thumb(url: store.mediaURL(for: project), time: segment.start)
@@ -242,3 +242,4 @@ private struct ReviewCard: View {
             .rotationEffect(.degrees(angle))
     }
 }
+
