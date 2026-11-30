@@ -139,7 +139,7 @@ struct EditorView: View {
                     .padding(.top, 4)
             }
 
-            StyleChips(showStyle: $showStyle)
+            StyleChips(showStyle: $showStyle, projectStyle: project.style)
 
             Group {
                 switch tab {
@@ -155,7 +155,7 @@ struct EditorView: View {
             TabBar(tab: $tab)
         }
         .background(Theme.cream.ignoresSafeArea())
-        .sheet(isPresented: $showStyle) { StyleSheet() }
+        .sheet(isPresented: $showStyle) { StyleSheet(projectID: projectID) }
         .task {
             await editor.load(store.mediaURL(for: project))
             editor.apply(clips, project: project)
@@ -266,14 +266,16 @@ struct Scrubber: View {
 struct StyleChips: View {
     @Environment(Store.self) private var store
     @Binding var showStyle: Bool
+    var projectStyle: Style? = nil
+    private var displayedStyle: Style { projectStyle ?? store.style }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                chip("pace", "hare.fill", Theme.accent, "Pace", store.style.pace.label)
-                chip("pauses", "timer", CutKind.pause.color, "Pauses", store.style.pauses.label)
-                chip("asides", "quote.bubble.fill", CutKind.aside.color, "Asides", store.style.asides.label)
-                chip("order", "arrow.up.arrow.down", Theme.kept, "Order", store.style.order.label)
+                chip("pace", "hare.fill", Theme.accent, "Pace", displayedStyle.pace.label)
+                chip("pauses", "timer", CutKind.pause.color, "Pauses", displayedStyle.pauses.label)
+                chip("asides", "quote.bubble.fill", CutKind.aside.color, "Asides", displayedStyle.asides.label)
+                chip("order", "arrow.up.arrow.down", Theme.kept, "Order", displayedStyle.order.label)
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
@@ -343,3 +345,4 @@ struct TabHeader: View {
         }
     }
 }
+

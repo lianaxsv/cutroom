@@ -268,41 +268,48 @@ struct StyleSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    var projectID: UUID? = nil
+    private var settings: Binding<Style> {
+        Binding(get: { projectID.flatMap { store.project($0)?.style } ?? store.style }, set: { value in
+            if let projectID { store.setStyle(value, in: projectID) }
+            else { store.style = value; store.save() }
+        })
+    }
+
     var body: some View {
-        @Bindable var store = store
         NavigationStack {
             Form {
                 Section {
-                    Picker("Pace", selection: $store.style.pace) {
+                    Picker("Pace", selection: settings.pace) {
                         ForEach(Style.Pace.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(store.style.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
+                    Text(settings.wrappedValue.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
                 }
                 Section {
-                    Picker("Pauses", selection: $store.style.pauses) {
+                    Picker("Pauses", selection: settings.pauses) {
                         ForEach(Style.Pauses.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text("Silences of \(String(format: "%.2g", store.style.pauses.threshold))s or longer are cut unless you keep them.")
+                    Text("Silences of \(String(format: "%.2g", settings.wrappedValue.pauses.threshold))s or longer are cut unless you keep them.")
                 }
                 Section {
-                    Picker("Asides", selection: $store.style.asides) {
+                    Picker("Asides", selection: settings.asides) {
                         ForEach(Style.Asides.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(store.style.asides == .keep ? "Tangents are suggested as keep." : "Tangents are suggested as cut.")
+                    Text(settings.wrappedValue.asides == .keep ? "Tangents are suggested as keep." : "Tangents are suggested as cut.")
                 }
                 Section {
-                    Picker("Order", selection: $store.style.order) {
+                    Picker("Order", selection: settings.order) {
                         ForEach(Style.Order.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 } footer: {
-                    Text(store.style.order == .yourWay ? "On a new cut, the beat with the strongest line is moved to second." : "New cuts keep the order you recorded.")
+                    Text(settings.wrappedValue.order == .yourWay ? "On a new cut, the beat with the strongest line is moved to second." : "New cuts keep the order you recorded.")
                 }
             }
             .pickerStyle(.segmented)
-            .navigationTitle("Style")
+            .navigationTitle(projectID == nil ? "Style for new cuts" : "This cut’s style")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -312,3 +319,4 @@ struct StyleSheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+

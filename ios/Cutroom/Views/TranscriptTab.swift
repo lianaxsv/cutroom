@@ -15,7 +15,7 @@ struct TranscriptTab: View {
                 TabHeader(title: "Transcript",
                           trailing: "\(EditEngine.cutCount(in: project, style: store.style)) cuts · \(EditEngine.duration(of: clips).clock)")
                 legend.padding(.top, 8)
-                Text("Tap a line to play from it. Tap a colored cut to keep or cut it. Press and hold any line to cut it yourself.")
+                Text("Tap a line to play from it. Tap a colored cut to keep or cut it. Press and hold a line to cut it or correct its text.")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -224,6 +224,7 @@ struct CutPopover: View {
     var segment: Segment
     var editor: EditorModel
     var close: () -> Void
+    @State private var editingText = false
 
     var body: some View {
         let cut = EditEngine.isCut(segment, in: project, style: store.style)
@@ -244,6 +245,11 @@ struct CutPopover: View {
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if segment.kind != .pause {
+                Button("Edit text") { editingText = true }
+                    .font(.system(size: 13, weight: .semibold))
+                    .accessibilityIdentifier("correctTranscript")
+            }
             if !borrowed {
                 HStack(spacing: 8) {
                     choice("Keep it", "arrow.uturn.backward", active: !cut) {
@@ -260,6 +266,9 @@ struct CutPopover: View {
         }
         .padding(14)
         .frame(width: 250, alignment: .leading)
+        .sheet(isPresented: $editingText) {
+            TranscriptCorrection(projectID: project.id, segment: segment) { close() }
+        }
     }
 
     private func detail(cut: Bool, borrowed: Bool) -> String {
@@ -280,5 +289,43 @@ struct CutPopover: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("popover-\(title)")
+    }
+}
+
+
+/// Correct recognition errors without changing the source recording or its timing.
+private struct TranscriptCorrection: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var projectID: UUID
+    var segment: Segment
+    var onSave: () -> Void
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Transcript") {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 140)
+                        .accessibilityLabel("Correct transcript text")
+                } footer: {
+                    Text("Updates the transcript and exported captions. The recorded voice and cut timing stay the same.")
+                }
+            }
+            .navigationTitle("Edit text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.correctTranscript(segment.id, text: text, in: projectID)
+                        dismiss()
+                        onSave()
+                    }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .onAppear { text = segment.text }
     }
 }

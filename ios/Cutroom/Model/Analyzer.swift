@@ -371,6 +371,7 @@ enum Analyzer {
 
     /// Applies the saved style to a freshly analyzed project and records what it did.
     static func applyStyle(_ style: Style, to project: inout Project) {
+        project.style = style
         var applied: [AppliedStyle] = []
         let suggestions = EditEngine.suggestions(in: project).map(\.segment)
 
@@ -422,3 +423,4 @@ enum Analyzer {
         return rates
     }
 }
+

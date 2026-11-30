@@ -49,7 +49,7 @@ enum EditEngine {
     }
 
     static func decision(for segment: Segment, in project: Project, style: Style) -> Decision {
-        project.decisions[segment.id] ?? defaultDecision(for: segment, style: style)
+        project.decisions[segment.id] ?? defaultDecision(for: segment, style: project.style ?? style)
     }
 
     static func isCut(_ segment: Segment, in project: Project, style: Style) -> Bool {
@@ -247,3 +247,4 @@ enum EditEngine {
         return lines
     }
 }
+

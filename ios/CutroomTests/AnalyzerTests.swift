@@ -168,4 +168,40 @@ final class AnalyzerTests: XCTestCase {
         XCTAssertEqual(reloaded.style, store.style)
         XCTAssertEqual(reloaded.projects[0].decisions["genetics-2"], .keep)
     }
+    @MainActor func testLearningDoesNotChangeAnotherProject() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(fileURL: url)
+        store.add(Fixture.project()); store.add(Fixture.project())
+        let old = store.projects[1], current = store.projects[0]
+        let before = EditEngine.clips(for: old, style: store.style)
+        store.decide(current.beat("genetics")!.segments[2], .keep, in: current.id)
+        XCTAssertEqual(store.style.asides, .keep)
+        XCTAssertEqual(EditEngine.clips(for: store.project(old.id)!, style: store.style), before)
+        store.saveNow()
+        let reloaded = Store(fileURL: url)
+        XCTAssertEqual(EditEngine.clips(for: reloaded.project(old.id)!, style: reloaded.style), before)
+        var local = old.style!; local.asides = .keep
+        store.setStyle(local, in: old.id)
+        XCTAssertNotEqual(EditEngine.clips(for: store.project(old.id)!, style: store.style), before)
+    }
+
+    @MainActor func testTranscriptCorrectionPreservesClipsAndUpdatesCaptions() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(fileURL: url)
+        store.add(Fixture.project())
+        let project = store.projects[0]
+        let segment = project.beats[0].segments[0]
+        let before = EditEngine.clips(for: project, style: store.style)
+        store.correctTranscript(segment.id, text: "Corrected opening words", in: project.id)
+        let edited = try XCTUnwrap(store.project(project.id))
+        XCTAssertEqual(EditEngine.clips(for: edited, style: store.style), before)
+        XCTAssertEqual(edited.beats[0].segments[0].text, "Corrected opening words")
+        XCTAssertTrue(EditEngine.captionCues(for: edited, style: store.style).contains { $0.text.contains("Corrected") })
+        store.saveNow()
+        XCTAssertEqual(Store(fileURL: url).project(project.id)?.beats[0].segments[0].text, "Corrected opening words")
+    }
+
 }
+

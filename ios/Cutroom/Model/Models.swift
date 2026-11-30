@@ -86,6 +86,8 @@ struct Project: Codable, Identifiable, Hashable {
     var order: [String]
     /// Explicit choices. Anything not listed falls back to the style's default.
     var decisions: [String: Decision] = [:]
+    /// Frozen defaults for this project; nil only in older saved documents.
+    var style: Style? = nil
     /// Playback speed per beat. 1 when missing.
     var pace: [String: Double] = [:]
     var openerCandidate: Opener?
@@ -158,3 +160,4 @@ extension Double {
         return self < 1 && abs(self - tenths) > 0.011 ? String(format: "%.2fs", self) : String(format: "%.1fs", self)
     }
 }
+

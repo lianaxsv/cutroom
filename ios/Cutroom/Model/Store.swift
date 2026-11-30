@@ -42,6 +42,9 @@ final class Store {
             projects = snapshot.projects
             style = snapshot.style
             seededSample = snapshot.seededSample
+            // Freeze legacy projects at their last saved defaults before future learning.
+            for index in projects.indices where projects[index].style == nil { projects[index].style = style }
+            saveNow()
         }
     }
 
@@ -82,6 +85,8 @@ final class Store {
     }
 
     func add(_ project: Project) {
+        var project = project
+        if project.style == nil { project.style = style }
         projects.insert(project, at: 0)
         save()
     }
@@ -118,7 +123,7 @@ final class Store {
 
     /// Records a keep or cut and updates the style when the choice goes against its default.
     func decide(_ segment: Segment, _ decision: Decision, in id: UUID) {
-        let wasDefault = EditEngine.defaultDecision(for: segment, style: style)
+        let wasDefault = EditEngine.defaultDecision(for: segment, style: project(id)?.style ?? style)
         update(id) { $0.decisions[segment.id] = decision }
 
         switch segment.kind {
@@ -148,6 +153,37 @@ final class Store {
             break
         }
         save()
+    }
+
+    func setStyle(_ value: Style, in id: UUID) {
+        update(id) { project in
+            let previous = project.style ?? style
+            var proposed = project
+            proposed.pace = [:]
+            proposed.order = proposed.originalOrder
+            Analyzer.applyStyle(value, to: &proposed)
+            if previous.pace != value.pace { project.pace = proposed.pace }
+            if previous.order != value.order { project.order = proposed.order }
+            project.style = value
+        }
+    }
+
+    /// Changes words/captions only; source times, cuts, ordering and rates remain intact.
+    func correctTranscript(_ segmentID: String, text: String, in id: UUID) {
+        let corrected = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !corrected.isEmpty else { return }
+        update(id) { project in
+            for b in project.beats.indices {
+                if let s = project.beats[b].segments.firstIndex(where: { $0.id == segmentID && $0.kind != .pause }) {
+                    project.beats[b].segments[s].text = corrected
+                }
+            }
+            if let opener = project.openerCandidate {
+                project.openerCandidate?.text = project.beats.flatMap(\.segments)
+                    .filter { $0.kind != .pause && $0.start >= opener.start - 0.001 && $0.end <= opener.end + 0.001 }
+                    .map(\.text).joined(separator: " ")
+            }
+        }
     }
 
     func clearDecision(_ segmentID: String, in id: UUID) {
@@ -190,3 +226,4 @@ final class Store {
         toast = Toast(title: title, message: message)
     }
 }
+

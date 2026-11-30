@@ -38,7 +38,7 @@ struct StoryTab: View {
                     .padding(.bottom, 8)
                 }
 
-                TabHeader(title: "Takes", trailing: "Pick the hook")
+                TabHeader(title: "Opening", trailing: "Pick the hook")
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
                 TakesView(project: project, clips: clips, editor: editor)
@@ -192,7 +192,7 @@ private struct TakesView: View {
                     .frame(width: 36, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Take \(number)").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text(number == 1 ? "As shot" : "Cold open").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink)
                     Text(label).font(.system(size: 12)).foregroundStyle(Theme.ink2).lineLimit(1).minimumScaleFactor(0.8)
                     Text(length.seconds1).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.ink2)
                 }
@@ -218,3 +218,4 @@ private struct TakesView: View {
         .accessibilityIdentifier("take\(number)")
     }
 }
+

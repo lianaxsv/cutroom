@@ -24,6 +24,7 @@ final class PlayerModel {
     @ObservationIgnored private var boundary: Any?
     @ObservationIgnored private var editItem: AVPlayerItem?
     @ObservationIgnored private var resumeTime: Double = 0
+    @ObservationIgnored private var previewGeneration = UUID()
     @ObservationIgnored private static var active: [ObjectIdentifier: () -> Void] = [:]
 
     init() {
@@ -108,7 +109,7 @@ final class PlayerModel {
     func toggle() { isPlaying ? pause() : play() }
 
     func seek(to editTime: Double) {
-        if isPreviewing { endPreview(restore: false) }
+        if isPreviewing { endPreview() }
         let target = min(max(0, editTime), max(0, duration - 0.02))
         time = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -128,16 +129,19 @@ final class PlayerModel {
         player.pause()
         let item = AVPlayerItem(asset: media.asset)
         item.forwardPlaybackEndTime = CMTime(seconds: min(range.upperBound, media.duration), preferredTimescale: 600)
+        let generation = UUID()
+        previewGeneration = generation
         isPreviewing = true
         isPlaying = true
         player.replaceCurrentItem(with: item)
         player.seek(to: CMTime(seconds: max(0, range.lowerBound), preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in if self?.isPreviewing == true { self?.player.play() } }
+            Task { @MainActor in if self?.isPreviewing == true, self?.previewGeneration == generation { self?.player.play() } }
         }
     }
 
     private func endPreview(restore: Bool = true) {
         guard isPreviewing else { return }
+        previewGeneration = UUID()
         isPreviewing = false
         isPlaying = false
         player.pause()
@@ -180,3 +184,4 @@ enum AudioSession {
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 }
+

@@ -78,6 +78,49 @@ final class MediaTests: XCTestCase {
         }
     }
 
+    @MainActor func testScrubbingHearItRestoresEditedComposition() async throws {
+        let media = try await sample()
+        let clips = [Clip(beatID: "second", start: 12, end: 16, rate: 0.75),
+                     Clip(beatID: "first", start: 1, end: 4, rate: 1.5)]
+        let model = PlayerModel()
+        defer { model.detach() }
+        model.load(media, clips: clips)
+        let editedItem = try XCTUnwrap(model.player.currentItem)
+        model.preview(source: 20...23)
+        XCTAssertTrue(model.isPreviewing)
+        XCTAssertFalse(model.player.currentItem === editedItem)
+        model.seek(to: 2)
+        XCTAssertFalse(model.isPreviewing)
+        XCTAssertTrue(model.player.currentItem === editedItem)
+        XCTAssertEqual(model.time, 2, accuracy: 0.01)
+        XCTAssertEqual(model.sourceTime, 13.5, accuracy: 0.01)
+        XCTAssertEqual(model.duration, 4 / 0.75 + 3 / 1.5, accuracy: 0.01)
+        model.play()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        XCTAssertTrue(model.player.currentItem === editedItem)
+        XCTAssertGreaterThan(model.player.currentTime().seconds, 2)
+    }
+
+    @MainActor func testPauseAndEditDuringHearItRestoreCorrectItems() async throws {
+        let media = try await sample()
+        let model = PlayerModel()
+        defer { model.detach() }
+        model.load(media, clips: [Clip(beatID: "a", start: 5, end: 10, rate: 1)])
+        let first = try XCTUnwrap(model.player.currentItem)
+        model.preview(source: 20...22)
+        model.pause()
+        XCTAssertTrue(model.player.currentItem === first)
+        XCTAssertFalse(model.isPreviewing)
+        model.preview(source: 20...22)
+        let changed = [Clip(beatID: "b", start: 10, end: 13, rate: 1.5)]
+        model.load(media, clips: changed)
+        XCTAssertFalse(model.isPreviewing)
+        XCTAssertEqual(model.clips, changed)
+        XCTAssertTrue(model.player.currentItem?.asset is AVComposition)
+        XCTAssertEqual(model.duration, 2, accuracy: 0.01)
+        model.pause()
+    }
+
     /// Share of near-white pixels in the caption band.
     private static func whiteFraction(_ image: CGImage) -> Double {
         let w = image.width, h = image.height
@@ -96,3 +139,4 @@ final class MediaTests: XCTestCase {
         return Double(white) / Double(total)
     }
 }
+

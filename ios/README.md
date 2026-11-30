@@ -129,3 +129,15 @@ Funnel Display is licensed under the SIL Open Font License (`Resources/Fonts/OFL
 ## AI disclosure
 
 Claude (Anthropic), running as Claude Code, wrote this iOS app, its tests and this document, chose and prepared the test videos, and ran the simulator checks described above. The request from the team was to turn the project into a fully working app that runs on a phone as a Swift project instead of through a local server, based on the interface designed in the Figma prototype, and to open a pull request. The design decisions in the prototype (transcript editing, swipe review, storyboard, takes, pacing, compare, the style strip) were made with the team beforehand. The team should review the code and report physical-device results in its submission.
+
+
+
+## Native follow-up fixes
+
+- Scrubbing during “Hear it” restores the edited composition before seeking. Late callbacks from earlier auditions cannot start a newer preview.
+- Projects snapshot their style defaults. Learning or changing Room defaults no longer changes other existing edits. The editor’s Style sheet changes the current project; Room settings apply to future imports. Legacy documents acquire their last saved defaults when loaded.
+- Long-press a transcript line and choose **Edit text** to correct recognition errors. Corrections update captions and persist without changing footage or time ranges; the existing Undo button restores the prior project.
+- The former Takes section is labelled **Opening**, with **As shot** and **Cold open**, to accurately describe its behavior. It does not select between repeated recorded takes.
+- Added preview restoration/playback, cross-project style isolation, and transcript/caption persistence regressions. `.github/workflows/ios.yml` runs Xcode simulator tests including the existing real-media and UI tests. See its run result for verification; a source edit alone is not evidence of passing tests. Actual iPhone speech recognition still needs hardware verification.
+
+AI assistance for this follow-up: OpenAI ChatGPT/Codex reviewed and changed the native player, project defaults, transcript correction UI, regression tests and CI configuration. These changes were prepared in a Linux workspace; native execution is delegated to the macOS GitHub Actions job.
