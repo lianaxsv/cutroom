@@ -159,9 +159,8 @@ final class AnalyzerTests: XCTestCase {
         store.move(beat: "crash", to: 1, in: project.id)
         XCTAssertEqual(store.style.order, .yourWay)
         XCTAssertEqual(store.project(project.id)!.order.prefix(3), ["hook", "crash", "adenosine"])
-        store.setPace(1.2, beat: "block", in: project.id); store.setPace(1.15, beat: "genetics", in: project.id)
-        store.paceEdited(in: project.id)
-        XCTAssertEqual(store.style.pace, .brisk)
+        store.setPauseRetention(0.25, beat: "block", in: project.id)
+        XCTAssertEqual(store.project(project.id)?.pauseRetention?["block"], 0.25)
         store.saveNow()
         let reloaded = Store(fileURL: url)
         XCTAssertEqual(reloaded.projects.count, 1)
@@ -195,11 +194,11 @@ final class AnalyzerTests: XCTestCase {
         store.move(beat: "crash", to: 1, in: current.id)
         XCTAssertEqual(store.project(current.id)?.style?.order, .yourWay)
         XCTAssertEqual(store.project(current.id)?.order.prefix(3), ["hook", "crash", "adenosine"])
-        store.setPace(1.2, beat: "block", in: current.id)
+        store.setPauseRetention(0.25, beat: "block", in: current.id)
         XCTAssertEqual(store.project(current.id)?.style?.pace, .natural)
-        store.setPace(1.15, beat: "genetics", in: current.id)
-        XCTAssertEqual(store.project(current.id)?.style?.pace, .brisk)
-        XCTAssertEqual(store.project(current.id)?.pace, ["block": 1.2, "genetics": 1.15])
+        store.setPauseRetention(0.5, beat: "adenosine", in: current.id)
+        XCTAssertEqual(store.project(current.id)?.style?.pace, .natural)
+        XCTAssertEqual(store.project(current.id)?.pauseRetention, ["block": 0.25, "adenosine": 0.5])
         XCTAssertEqual(store.project(other.id)?.style, other.style)
 
         // A project that already keeps asides learns nothing new from another keep.
@@ -245,4 +244,5 @@ final class AnalyzerTests: XCTestCase {
     }
 
 }
+
 

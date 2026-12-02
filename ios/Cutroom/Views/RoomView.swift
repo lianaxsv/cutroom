@@ -290,8 +290,8 @@ struct StyleSheet: View {
                     }
                 } footer: {
                     Text(projectID == nil
-                         ? (settings.wrappedValue.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
-                         : "Brisk speeds up the beats spoken slower than the rest, to at most 1.25×. Natural plays every beat as recorded. Switching replaces speeds you set in Pacing.")
+                         ? (settings.wrappedValue.pace == .brisk ? "On a new cut, kept pauses retain 25% of their length. Spoken words stay at normal speed." : "New cuts play every beat at the speed it was recorded.")
+                         : "Brisk shortens kept pauses to 25%; Natural preserves them. Speech stays at normal speed. Switching resets graph adjustments; explicit keep/cut choices remain.")
                 }
                 Section {
                     Picker("Pauses", selection: settings.pauses) {
@@ -328,4 +328,5 @@ struct StyleSheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+
 

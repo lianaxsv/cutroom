@@ -86,7 +86,9 @@ struct CompareTab: View {
         case .order:
             store.update(project.id) { $0.order = $0.originalOrder }
         case .pace:
-            store.update(project.id) { $0.pace = [:] }
+            store.update(project.id) { $0.pauseRetention = nil }
+        case .take(let beatID):
+            store.selectTake(!change.isOn, beat: beatID, in: project.id)
         }
     }
 }
@@ -131,3 +133,4 @@ private struct ChangeRow: View {
         .accessibilityIdentifier("change-\(change.id)")
     }
 }
+

@@ -38,6 +38,10 @@ struct StoryTab: View {
                     .padding(.bottom, 8)
                 }
 
+                RecordedTakesView(project: project, editor: editor)
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+
+                if (project.alternateTakes ?? [:]).isEmpty {
                 TabHeader(title: "Opening", trailing: "Pick the hook")
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -45,8 +49,14 @@ struct StoryTab: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
                     .padding(.bottom, 24)
+                }
             }
         }
+    }
+
+    private func moveVisible(_ beatID: String, to index: Int) {
+        guard project.activeOrder.indices.contains(index), let target = project.order.firstIndex(of: project.activeOrder[index]) else { return }
+        store.move(beat: beatID, to: target, in: project.id)
     }
 
     private func card(_ beat: Beat, index: Int) -> some View {
@@ -80,17 +90,17 @@ struct StoryTab: View {
         })
         .contextMenu {
             if index > 0 {
-                Button { withAnimation { store.move(beat: beat.id, to: index - 1, in: project.id) } } label: { Label("Move earlier", systemImage: "arrow.left") }
+                Button { withAnimation { moveVisible(beat.id, to: index - 1) } } label: { Label("Move earlier", systemImage: "arrow.left") }
                 Button { withAnimation { store.move(beat: beat.id, to: 0, in: project.id) } } label: { Label("Move to the start", systemImage: "arrow.left.to.line") }
             }
-            if index < project.order.count - 1 {
-                Button { withAnimation { store.move(beat: beat.id, to: index + 1, in: project.id) } } label: { Label("Move later", systemImage: "arrow.right") }
+            if index < project.activeOrder.count - 1 {
+                Button { withAnimation { moveVisible(beat.id, to: index + 1) } } label: { Label("Move later", systemImage: "arrow.right") }
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(beat.title), beat \(index + 1) of \(project.order.count)")
-        .accessibilityAction(named: "Move earlier") { if index > 0 { store.move(beat: beat.id, to: index - 1, in: project.id) } }
-        .accessibilityAction(named: "Move later") { if index < project.order.count - 1 { store.move(beat: beat.id, to: index + 1, in: project.id) } }
+        .accessibilityLabel("\(beat.title), beat \(index + 1) of \(project.activeOrder.count)")
+        .accessibilityAction(named: "Move earlier") { if index > 0 { moveVisible(beat.id, to: index - 1) } }
+        .accessibilityAction(named: "Move later") { if index < project.activeOrder.count - 1 { moveVisible(beat.id, to: index + 1) } }
         .accessibilityIdentifier("beat-\(beat.id)")
     }
 }
@@ -219,3 +229,103 @@ private struct TakesView: View {
     }
 }
 
+
+
+/// Users explicitly identify repeated recordings; unrelated beats are never silently classified as takes.
+private struct RecordedTakesView: View {
+    @Environment(Store.self) private var store
+    var project: Project
+    var editor: EditorModel
+    @State private var target = ""
+    @State private var donor = ""
+    @State private var linking = false
+
+    private var available: [Beat] {
+        project.beats.filter { beat in
+            project.alternateTakes?[beat.id] == nil && !(project.alternateTakes ?? [:]).values.contains(beat.id)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TabHeader(title: "Alternate takes", trailing: "Choose a recording")
+            Text("Recorded the same explanation twice? Link its two beats here. Only your chosen take will play, in the first beat’s position.")
+                .font(.system(size: 13)).foregroundStyle(Theme.ink2)
+            ForEach(project.orderedBeats.filter { project.alternateTakes?[$0.id] != nil }) { beat in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(beat.title).font(.system(size: 15, weight: .semibold))
+                    HStack {
+                        takeButton(beat.id, alternate: false)
+                        takeButton(beat.id, alternate: true)
+                    }
+                    Button("Unlink takes — restore both beats") { store.unlinkTake(beat.id, in: project.id) }
+                        .font(.system(size: 12))
+                }.padding(12).card(radius: 14)
+            }
+            Button("Link two recorded takes") {
+                target = available.first?.id ?? ""
+                donor = available.dropFirst().first?.id ?? ""
+                linking = true
+            }
+            .disabled(available.count < 2)
+            .accessibilityIdentifier("linkTakes")
+            if available.count < 2 && (project.alternateTakes ?? [:]).isEmpty {
+                Text("Import a recording with two separate beats of the same explanation to compare takes.")
+                    .font(.system(size: 12)).foregroundStyle(Theme.ink3)
+            }
+        }
+        .sheet(isPresented: $linking) {
+            NavigationStack {
+                Form {
+                    Section {
+                        Picker("Take 1 / storyboard position", selection: $target) {
+                            ForEach(available) { beat in Text("\(beat.title) · \(beat.start.clock)").tag(beat.id) }
+                        }
+                        Picker("Take 2 / repeated recording", selection: $donor) {
+                            ForEach(available) { beat in Text("\(beat.title) · \(beat.start.clock)").tag(beat.id) }
+                        }
+                    } footer: {
+                        Text("Choose two recordings of the same content within this video. Linking keeps Take 1 selected and removes Take 2 from its old position. You can switch or unlink them at any time. Cold open is disabled while takes are linked.")
+                    }
+                }
+                .navigationTitle("Link alternate takes")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { linking = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Link") { store.linkTake(donor, to: target, in: project.id); linking = false }
+                            .disabled(target.isEmpty || donor.isEmpty || target == donor)
+                            .accessibilityIdentifier("confirmLinkTakes")
+                    }
+                }
+            }
+        }
+    }
+
+    private func takeButton(_ beatID: String, alternate: Bool) -> some View {
+        let sourceID = alternate ? (project.alternateTakes?[beatID] ?? beatID) : beatID
+        let source = project.beat(sourceID)
+        let selected = (project.selectedAlternates?.contains(beatID) == true) == alternate
+        return Button {
+            editor.restartOnNextLoad = true
+            store.selectTake(alternate, beat: beatID, in: project.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Thumb(url: store.mediaURL(for: project), time: (source?.start ?? 0) + 0.1)
+                    .frame(height: 80).clipped()
+                Label("Take \(alternate ? 2 : 1)", systemImage: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(source?.segments.filter { $0.kind != .pause }.map(\.text).joined(separator: " ") ?? "")
+                    .font(.system(size: 12)).lineLimit(3).multilineTextAlignment(.leading)
+                Text("\((source?.start ?? 0).clock)–\((source?.end ?? 0).clock)")
+                    .font(.system(size: 12)).monospacedDigit()
+            }
+            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? Theme.accent.opacity(0.08) : Theme.card)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.accent : Theme.line, lineWidth: selected ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("recorded-take-\(alternate ? 2 : 1)-\(beatID)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}

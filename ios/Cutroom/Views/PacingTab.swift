@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Speed per beat. Drag a handle up to play that beat faster; the timeline underneath shrinks with it.
+/// Adjust source silence per beat; spoken words always play at their original speed.
 struct PacingTab: View {
     @Environment(Store.self) private var store
     var project: Project
@@ -11,13 +11,22 @@ struct PacingTab: View {
     @State private var live: [String: Double] = [:]
     @State private var active: String?
 
-    static let range = 0.75...1.5
+    static let range = 0.0...1.0
 
-    private func rate(_ id: String) -> Double { live[id] ?? project.rate(id) }
+    private func rate(_ id: String) -> Double {
+        guard let beat = project.activeBeat(id) else { return 0 }
+        return live[id] ?? (1 - EditEngine.pauseFraction(beat, in: project, style: store.style))
+    }
 
     /// Beat length at the live speed.
     private func length(_ id: String) -> Double {
-        EditEngine.beatDuration(id, in: clips) * project.rate(id) / rate(id)
+        var proposed = project
+        if let amount = live[id], let beat = proposed.activeBeat(id) {
+            if proposed.pauseRetention == nil { proposed.pauseRetention = [:] }
+            proposed.pauseRetention?[id] = 1 - amount
+            for segment in beat.segments where segment.kind == .pause { proposed.decisions[segment.id] = nil }
+        }
+        return EditEngine.beatDuration(id, in: EditEngine.clips(for: proposed, style: store.style))
     }
 
     var body: some View {
@@ -26,7 +35,7 @@ struct PacingTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 TabHeader(title: "Pacing", trailing: total.clock)
-                Text("Drag a handle up to speed that beat up, down to slow it. Pitch stays natural. Silences are handled separately, under Pauses.")
+                Text("Drag up to shorten pauses, down to preserve them. Speech stays at normal speed. Release to update the preview. A new adjustment replaces this beat’s pause choices.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -37,6 +46,10 @@ struct PacingTab: View {
                     .card(radius: 16)
                     .padding(.top, 12)
 
+                if !beats.contains(where: { $0.segments.contains(where: { $0.kind == .pause }) }) {
+                    Text("No detected pauses in these beats. There is no silence to shorten; speech will stay unchanged.")
+                        .font(.system(size: 13)).foregroundStyle(Theme.ink2).padding(.top, 10)
+                }
                 timeline(beats, total: total).padding(.top, 12)
                 HStack {
                     Text("0:00")
@@ -48,11 +61,11 @@ struct PacingTab: View {
                 .foregroundStyle(Theme.ink3)
                 .padding(.top, 4)
 
-                if beats.contains(where: { abs(project.rate($0.id) - 1) > 0.005 }) {
+                if !(project.pauseRetention ?? [:]).isEmpty {
                     Button {
-                        store.update(project.id) { $0.pace = [:] }
+                        store.update(project.id) { $0.pauseRetention = nil }
                     } label: {
-                        Label("Reset every beat to 1×", systemImage: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
+                        Label("Reset to pause preferences", systemImage: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
                     }
                     .padding(.top, 14)
                 }
@@ -76,10 +89,10 @@ struct PacingTab: View {
 
             ZStack(alignment: .topLeading) {
                 // 1× guide
-                Path { p in p.move(to: CGPoint(x: 12, y: y(1))); p.addLine(to: CGPoint(x: w - 12, y: y(1))) }
+                Path { p in p.move(to: CGPoint(x: 12, y: y(0))); p.addLine(to: CGPoint(x: w - 12, y: y(0))) }
                     .stroke(Theme.ink3.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                Text("1×").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.ink3).position(x: w - 18, y: y(1) + 24)
-                Text("FASTER").font(.system(size: 10, weight: .semibold)).kerning(0.8).foregroundStyle(Theme.ink3).padding(.leading, 12).padding(.top, 10)
+                Text("Keep").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.ink3).position(x: w - 18, y: y(0) + 24)
+                Text("SHORTER PAUSES").font(.system(size: 10, weight: .semibold)).kerning(0.8).foregroundStyle(Theme.ink3).padding(.leading, 12).padding(.top, 10)
 
                 if points.count > 1 {
                     Path { p in
@@ -98,7 +111,7 @@ struct PacingTab: View {
 
                 ForEach(Array(beats.enumerated()), id: \.element.id) { index, beat in
                     let value = rate(beat.id)
-                    let changed = abs(value - 1) > 0.005 || active == beat.id
+                    let changed = value > 0.005 || active == beat.id
                     // With many beats the names collide, so number them and name the one being dragged.
                     Text(beats.count > 6 ? (active == beat.id ? beat.title : "\(index + 1)") : beat.title)
                         .font(.system(size: 10.5, weight: active == beat.id ? .semibold : .regular))
@@ -108,7 +121,7 @@ struct PacingTab: View {
                         .frame(width: beats.count > 6 ? nil : max(40, (w - 40) / CGFloat(max(1, beats.count))))
                         .position(x: xs[index], y: h - 14)
                     if changed {
-                        Text(String(format: "%.2f×", value))
+                        Text("\(Int((value * 100).rounded()))% cut")
                             .font(.system(size: 11, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
@@ -125,13 +138,15 @@ struct PacingTab: View {
                         .contentShape(Rectangle())
                         .position(points[index])
                         .highPriorityGesture(handleDrag(beat, top: top, bottom: bottom))
+                        .allowsHitTesting(beat.segments.contains { $0.kind == .pause })
+                        .disabled(!beat.segments.contains { $0.kind == .pause })
+                        .opacity(beat.segments.contains { $0.kind == .pause } ? 1 : 0.35)
                         .accessibilityElement()
-                        .accessibilityLabel("\(beat.title) speed")
-                        .accessibilityValue(String(format: "%.2f times", value))
+                        .accessibilityLabel("\(beat.title) pause pacing")
+                        .accessibilityValue("\(Int((value * 100).rounded())) percent of pauses removed")
                         .accessibilityAdjustableAction { direction in
-                            let next = min(Self.range.upperBound, max(Self.range.lowerBound, project.rate(beat.id) + (direction == .increment ? 0.05 : -0.05)))
-                            store.setPace(next, beat: beat.id, in: project.id)
-                            store.paceEdited(in: project.id)
+                            let next = min(Self.range.upperBound, max(Self.range.lowerBound, rate(beat.id) + (direction == .increment ? 0.05 : -0.05)))
+                            store.setPauseRetention(1 - next, beat: beat.id, in: project.id)
                         }
                         .accessibilityIdentifier("pace-\(beat.id)")
                 }
@@ -143,7 +158,7 @@ struct PacingTab: View {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
                 active = beat.id
-                let start = project.rate(beat.id)
+                let start = 1 - EditEngine.pauseFraction(beat, in: project, style: store.style)
                 let perPoint = (Self.range.upperBound - Self.range.lowerBound) / Double(bottom - top)
                 var next = start - Double(value.translation.height) * perPoint
                 next = min(Self.range.upperBound, max(Self.range.lowerBound, next))
@@ -153,8 +168,7 @@ struct PacingTab: View {
             }
             .onEnded { _ in
                 if let value = live[beat.id] {
-                    store.setPace(value, beat: beat.id, in: project.id)
-                    store.paceEdited(in: project.id)
+                    store.setPauseRetention(1 - value, beat: beat.id, in: project.id)
                 }
                 live[beat.id] = nil
                 active = nil
@@ -185,3 +199,4 @@ struct PacingTab: View {
         .accessibilityLabel("Timeline, \(total.clock) of \(project.duration.clock)")
     }
 }
+

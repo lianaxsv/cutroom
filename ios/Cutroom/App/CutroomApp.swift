@@ -24,7 +24,14 @@ struct CutroomApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-milestones") { MilestoneView() }
+                else { RootView() }
+                #else
+                RootView()
+                #endif
+            }
                 .environment(store)
                 .tint(Theme.accent)
                 .preferredColorScheme(.light)
@@ -94,3 +101,32 @@ struct RootView: View {
         }
     }
 }
+
+
+#if DEBUG
+private struct MilestoneView: View {
+    @State private var tab: EditorTab = .edit
+    @State private var showStyle = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Hello World").font(.display(30, .bold)).accessibilityIdentifier("helloWorld")
+            Text("Cutroom · Hello Styles").font(.display(22, .semibold))
+            Text("Funnel Display headings · System body text").font(.system(size: 14))
+            HStack {
+                ForEach(CutKind.allCases, id: \.self) { kind in
+                    Text(kind.label).font(.system(size: 13, weight: .semibold))
+                        .padding(8).foregroundStyle(kind.textColor).background(kind.color.opacity(0.18), in: Capsule())
+                }
+            }
+            Text("Editing card").font(.display(20, .semibold))
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).card(radius: 16)
+            Button("Review cuts") { tab = .review }.buttonStyle(.borderedProminent)
+            StyleChips(showStyle: $showStyle)
+            Spacer()
+            TabBar(tab: $tab)
+        }
+        .padding(16).background(Theme.cream.ignoresSafeArea())
+        .sheet(isPresented: $showStyle) { StyleSheet() }
+    }
+}
+#endif

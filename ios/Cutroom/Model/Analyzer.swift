@@ -388,17 +388,7 @@ enum Analyzer {
         }
 
         if style.pace == .brisk {
-            let rates = speechRates(in: project)
-            let sorted = rates.values.sorted()
-            if sorted.count >= 3 {
-                let median = sorted[sorted.count / 2]
-                var count = 0
-                for (id, rate) in rates where rate > 0 && rate < median * 0.9 {
-                    project.pace[id] = min(1.25, (median / rate * 20).rounded() / 20)
-                    count += 1
-                }
-                if count > 0 { applied.append(AppliedStyle(title: "Slow beats sped up", detail: "\(count) brought up to your usual pace")) }
-            }
+            applied.append(AppliedStyle(title: "Pauses shortened", detail: "Kept pauses retain 25% of their length; speech stays at 1×"))
         }
 
         if style.order == .yourWay, project.beats.count >= 4, let opener = project.openerCandidate,
@@ -423,4 +413,5 @@ enum Analyzer {
         return rates
     }
 }
+
 

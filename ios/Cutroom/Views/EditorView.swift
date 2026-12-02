@@ -71,7 +71,7 @@ final class EditorModel {
         var found: String?
         if clip.isOpener {
             found = "opener"
-        } else if let beat = project.beat(clip.beatID) {
+        } else if let beat = project.activeBeat(clip.beatID) {
             found = beat.segments.first { hit.time >= $0.start - 0.001 && hit.time < $0.end }?.id
         }
         if found != currentSegment { currentSegment = found }
@@ -346,4 +346,5 @@ struct TabHeader: View {
         }
     }
 }
+
 

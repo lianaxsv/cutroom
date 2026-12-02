@@ -21,6 +21,7 @@ struct Change: Identifiable, Hashable {
         case opener
         case order
         case pace
+        case take(String)
     }
     var id: String
     var kind: Kind
@@ -49,7 +50,10 @@ enum EditEngine {
     }
 
     static func decision(for segment: Segment, in project: Project, style: Style) -> Decision {
-        project.decisions[segment.id] ?? defaultDecision(for: segment, style: project.style ?? style)
+        if let explicit = project.decisions[segment.id] { return explicit }
+        if segment.kind == .pause, let beat = project.orderedBeats.first(where: { $0.segments.contains(where: { $0.id == segment.id }) }),
+           let fraction = project.pauseRetention?[beat.id] { return fraction <= 0 ? .cut : .keep }
+        return defaultDecision(for: segment, style: project.style ?? style)
     }
 
     static func isCut(_ segment: Segment, in project: Project, style: Style) -> Bool {
@@ -62,27 +66,44 @@ enum EditEngine {
         return segment.start < opener.end - 0.01 && segment.end > opener.start + 0.01
     }
 
+    /// Retain only source silence, never stretch or speed up spoken words. Explicit review choices win.
+    static func retainedDuration(_ segment: Segment, beatID: String, in project: Project, style: Style) -> Double {
+        if isCut(segment, in: project, style: style) { return 0 }
+        guard segment.kind == .pause, project.decisions[segment.id] == nil else { return segment.duration }
+        let fraction = project.pauseRetention?[beatID] ?? ((project.style ?? style).pace == .brisk ? 0.25 : 1)
+        let length = segment.duration * min(1, max(0, fraction))
+        return length >= minClip ? length : 0
+    }
+
+    static func pauseFraction(_ beat: Beat, in project: Project, style: Style) -> Double {
+        let pauses = beat.segments.filter { $0.kind == .pause }
+        let total = pauses.reduce(0) { $0 + $1.duration }
+        return total > 0 ? pauses.reduce(0) { $0 + retainedDuration($1, beatID: beat.id, in: project, style: style) } / total : 1
+    }
+
     // MARK: The edit as clips
 
     static func clips(for project: Project, style: Style) -> [Clip] {
         var clips: [Clip] = []
-        let order = project.order
+        let order = project.activeOrder
 
         if project.useOpener, let opener = project.openerCandidate, let first = order.first {
             clips.append(Clip(beatID: first, start: opener.start, end: opener.end, rate: project.rate(first), isOpener: true))
         }
 
         for beatID in order {
-            guard let beat = project.beat(beatID) else { continue }
+            guard let beat = project.activeBeat(beatID) else { continue }
             let rate = project.rate(beatID)
             for segment in beat.segments {
                 if isBorrowed(segment, in: project) { continue }
-                if isCut(segment, in: project, style: style) { continue }
+                let retained = retainedDuration(segment, beatID: beatID, in: project, style: style)
+                if retained < minClip { continue }
+                let end = segment.start + retained
                 if var last = clips.last, !last.isOpener, last.beatID == beatID, abs(last.end - segment.start) < 0.001 {
-                    last.end = segment.end
+                    last.end = end
                     clips[clips.count - 1] = last
                 } else {
-                    clips.append(Clip(beatID: beatID, start: segment.start, end: segment.end, rate: rate))
+                    clips.append(Clip(beatID: beatID, start: segment.start, end: end, rate: rate))
                 }
             }
         }
@@ -148,18 +169,18 @@ enum EditEngine {
 
     /// Every suggested cut, in the order it was shot.
     static func suggestions(in project: Project) -> [(beat: Beat, segment: Segment)] {
-        project.beats.flatMap { beat in beat.segments.filter { $0.kind != nil }.map { (beat, $0) } }
+        project.orderedBeats.flatMap { beat in beat.segments.filter { $0.kind != nil }.map { (beat, $0) } }
     }
 
     /// Segments the creator cut by hand in the transcript.
     static func manualCuts(in project: Project) -> [(beat: Beat, segment: Segment)] {
-        project.beats.flatMap { beat in
+        project.orderedBeats.flatMap { beat in
             beat.segments.filter { $0.kind == nil && project.decisions[$0.id] == .cut }.map { (beat, $0) }
         }
     }
 
     static func cutCount(in project: Project, style: Style) -> Int {
-        project.beats.flatMap(\.segments).filter {
+        project.orderedBeats.flatMap(\.segments).filter {
             !isBorrowed($0, in: project) && isCut($0, in: project, style: style)
         }.count
     }
@@ -170,19 +191,22 @@ enum EditEngine {
         for (beat, segment) in all.sorted(by: { $0.segment.start < $1.segment.start }) {
             let cut = isCut(segment, in: project, style: style)
             let borrowed = isBorrowed(segment, in: project)
+            let shortened = retainedDuration(segment, beatID: beat.id, in: project, style: style) < segment.duration - 0.001
             let title = segment.kind == .pause ? "Pause" : segment.text
             let detail: String
             if borrowed {
                 detail = "\(beat.title) · moved to the opening"
+            } else if segment.kind == .pause && !cut && retainedDuration(segment, beatID: beat.id, in: project, style: style) < segment.duration - 0.001 {
+                detail = "\(beat.title) · pause shortened to \(retainedDuration(segment, beatID: beat.id, in: project, style: style).seconds1)"
             } else if cut {
                 detail = "\(beat.title) · cut, saves \(segment.duration.seconds1)"
             } else {
                 detail = "\(beat.title) · kept"
             }
             list.append(Change(id: segment.id, kind: .segment(segment, beatTitle: beat.title), title: title, detail: detail,
-                               tag: segment.kind?.label ?? "Your cut", isOn: cut && !borrowed, canToggle: !borrowed))
+                               tag: segment.kind?.label ?? "Your cut", isOn: (cut || shortened) && !borrowed, canToggle: !borrowed))
         }
-        if let opener = project.openerCandidate {
+        if let opener = project.openerCandidate, (project.alternateTakes ?? [:]).isEmpty {
             list.append(Change(id: "opener", kind: .opener, title: "Cold open", detail: project.useOpener ? "Opens on “\(opener.text)”" : "Opens as shot",
                                tag: "Take", isOn: project.useOpener))
         }
@@ -190,10 +214,13 @@ enum EditEngine {
             let names = project.orderedBeats.map(\.title).joined(separator: " → ")
             list.append(Change(id: "order", kind: .order, title: "Beat order", detail: names, tag: "Story", isOn: true))
         }
-        let paced = project.beats.filter { abs(project.rate($0.id) - 1) > 0.005 }
-        if !paced.isEmpty {
-            let names = paced.map { "\($0.title) \(String(format: "%.2f×", project.rate($0.id)))" }.joined(separator: ", ")
-            list.append(Change(id: "pace", kind: .pace, title: "Beat speed", detail: names, tag: "Pacing", isOn: true))
+        for beat in project.orderedBeats where project.alternateTakes?[beat.id] != nil {
+            let selected = project.selectedAlternates?.contains(beat.id) == true
+            list.append(Change(id: "take-" + beat.id, kind: .take(beat.id), title: "\(beat.title): Take \(selected ? 2 : 1)",
+                               detail: "Only the selected recording plays", tag: "Take", isOn: selected))
+        }
+        if !(project.pauseRetention ?? [:]).isEmpty {
+            list.append(Change(id: "pace", kind: .pace, title: "Pause pacing", detail: "Speech stays at normal speed", tag: "Pacing", isOn: true))
         }
         return list
     }
@@ -211,7 +238,7 @@ enum EditEngine {
         let clips = clips(for: project, style: style)
         var cues: [Cue] = []
         var cursor = 0.0
-        let segments = project.beats.flatMap(\.segments).filter { $0.kind != .pause && !$0.text.isEmpty }
+        let segments = project.orderedBeats.flatMap(\.segments).filter { $0.kind != .pause && !$0.text.isEmpty }
         for clip in clips {
             for segment in segments where segment.start >= clip.start - 0.001 && segment.end <= clip.end + 0.001 {
                 let from = cursor + (segment.start - clip.start) / clip.rate
@@ -247,4 +274,5 @@ enum EditEngine {
         return lines
     }
 }
+
 
