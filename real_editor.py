@@ -121,6 +121,9 @@ class Handler(SimpleHTTPRequestHandler):
                 if not name.is_file(): return self.send_error(404)
                 body=name.read_bytes(); self.send_response(200); self.send_header('Content-Type','image/jpeg'); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body); return
             except Exception: return self.send_error(404)
+        if route=='/apple-touch-icon.png':
+            self.path='/ios/Cutroom/Assets.xcassets/AppIcon.appiconset/icon-1024.png'
+            return super().do_GET()
         if route=='/': self.path='/editor.html'
         elif route.startswith('/media/'):
             name=route.split('/')[-1]
@@ -135,6 +138,9 @@ class Handler(SimpleHTTPRequestHandler):
             name=route.split('/')[-1]
             if not re.fullmatch(r'[a-f0-9]{32}(?:-edited-[a-f0-9]{32})?\.mp4',name): return self.send_error(404)
             return self.media(DATA/name)
+        if route=='/apple-touch-icon.png':
+            self.path='/ios/Cutroom/Assets.xcassets/AppIcon.appiconset/icon-1024.png'
+            return super().do_HEAD()
         if route=='/': self.path='/editor.html'
         elif not ASSET_ROUTE.fullmatch(route) and route not in ['/editor.html','/src/real-editor.js','/src/edit-model.js','/src/style.css','/src/real-style.css','/src/fonts.css','/src/design-v2.css','/manifest.webmanifest','/icon.svg']: return self.send_error(404)
         return super().do_HEAD()

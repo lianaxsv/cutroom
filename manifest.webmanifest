@@ -1,1 +1,1 @@
-{"name":"Cutroom","short_name":"Cutroom","start_url":"/","display":"standalone","background_color":"#f9f6f0","theme_color":"#f9f6f0","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"Cutroom","short_name":"Cutroom","start_url":"/","display":"standalone","background_color":"#f9f6f0","theme_color":"#f9f6f0","icons":[{"src":"/apple-touch-icon.png","sizes":"1024x1024","type":"image/png"},{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}],"scope":"/"}
