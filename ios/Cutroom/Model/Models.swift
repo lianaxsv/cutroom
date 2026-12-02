@@ -88,8 +88,13 @@ struct Project: Codable, Identifiable, Hashable {
     var decisions: [String: Decision] = [:]
     /// Frozen defaults for this project; nil only in older saved documents.
     var style: Style? = nil
-    /// Playback speed per beat. 1 when missing.
+    /// Legacy speed settings, retained for decoding old projects. New edits always play at 1×.
     var pace: [String: Double] = [:]
+    /// Fraction of each detected pause to retain, 0...1; absent uses the project's style.
+    var pauseRetention: [String: Double]? = nil
+    /// Target beat -> another recorded beat in this source. Both recordings remain available.
+    var alternateTakes: [String: String]? = nil
+    var selectedAlternates: Set<String>? = nil
     var openerCandidate: Opener?
     var useOpener = false
     var burnCaptions = true
@@ -99,9 +104,20 @@ struct Project: Codable, Identifiable, Hashable {
     var exportedAt: Date?
 
     func beat(_ id: String) -> Beat? { beats.first { $0.id == id } }
-    var orderedBeats: [Beat] { order.compactMap { beat($0) } }
+    var activeOrder: [String] {
+        let donors = Set((alternateTakes ?? [:]).values)
+        return order.filter { !donors.contains($0) }
+    }
+    func activeBeat(_ id: String) -> Beat? {
+        guard var original = beat(id) else { return nil }
+        if selectedAlternates?.contains(id) == true, let donor = alternateTakes?[id], let recorded = beat(donor) {
+            original.segments = recorded.segments
+        }
+        return original
+    }
+    var orderedBeats: [Beat] { activeOrder.compactMap { activeBeat($0) } }
     var originalOrder: [String] { beats.map(\.id) }
-    func rate(_ beatID: String) -> Double { pace[beatID] ?? 1 }
+    func rate(_ beatID: String) -> Double { 1 }
 }
 
 /// How the creator likes to cut. Saved across projects and updated from their corrections.
@@ -160,4 +176,5 @@ extension Double {
         return self < 1 && abs(self - tenths) > 0.011 ? String(format: "%.2fs", self) : String(format: "%.1fs", self)
     }
 }
+
 

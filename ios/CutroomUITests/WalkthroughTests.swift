@@ -50,6 +50,43 @@ final class WalkthroughTests: XCTestCase {
         shot("\(label)-exported")
     }
 
+    func testHelloWorldAndStyles() {
+        launch(["-milestones"])
+        XCTAssertTrue(element("helloWorld").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Cutroom · Hello Styles"].exists)
+        XCTAssertTrue(element("tab-edit").exists)
+        shot("hello-world-and-styles")
+    }
+
+    func testLinkAndSwitchRecordedTakes() {
+        launch()
+        let project = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'project-'")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 20))
+        project.tap()
+        tab("story")
+        app.swipeUp()
+        XCTAssertTrue(element("linkTakes").waitForExistence(timeout: 5))
+        element("linkTakes").tap()
+        element("confirmLinkTakes").tap()
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'recorded-take-2-'")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        if !second.isHittable { app.swipeUp() }
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+        tab("edit")
+        tab("story")
+        if !second.isHittable { app.swipeUp() }
+        XCTAssertTrue(second.isSelected)
+        shot("recorded-take-selected")
+        tab("compare")
+        app.swipeUp()
+        let change = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'change-take-'")).firstMatch
+        for _ in 0..<5 where !change.isHittable { app.swipeUp() }
+        XCTAssertTrue(change.exists)
+        change.tap()
+        XCTAssertFalse(change.isSelected)
+    }
+
     func testSampleWalkthrough() {
         launch()
         let project = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'project-'")).firstMatch
@@ -114,14 +151,14 @@ final class WalkthroughTests: XCTestCase {
 
         // Pacing: drag two handles up.
         tab("pacing")
-        let handles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pace-'"))
-        XCTAssertGreaterThanOrEqual(handles.count, 2)
-        for index in [1, 2] where index < handles.count {
+        let handles = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'pace-' AND enabled == true"))
+        XCTAssertGreaterThanOrEqual(handles.count, 1)
+        for index in 0..<handles.count {
             let handle = handles.element(boundBy: index)
             let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -45)))
         }
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Reset every beat'")).firstMatch.waitForExistence(timeout: 5), "a speed changed")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Reset to pause preferences'")).firstMatch.waitForExistence(timeout: 5), "a pause adjustment changed")
         shot("pacing")
 
         // Compare: both players and the list are there; switch one change off and on.
@@ -274,4 +311,5 @@ final class WalkthroughTests: XCTestCase {
         }
     }
 }
+
 

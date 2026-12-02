@@ -124,7 +124,11 @@ private struct SegmentTokens: View {
 
     private var pieces: [Token] {
         if segment.kind == .pause {
-            return [Token(id: segment.id + "#0", segmentID: segment.id, text: "❙❙ " + segment.duration.seconds1, isFirst: true, isLast: true)]
+            let beatID = project.orderedBeats.first { $0.segments.contains(where: { $0.id == segment.id }) }?.id ?? ""
+            let remaining = EditEngine.retainedDuration(segment, beatID: beatID, in: project, style: store.style)
+            let label = remaining > 0 && remaining < segment.duration - 0.001
+                ? "\(segment.duration.seconds1) → \(remaining.seconds1)" : segment.duration.seconds1
+            return [Token(id: segment.id + "#0", segmentID: segment.id, text: "❙❙ " + label, isFirst: true, isLast: true)]
         }
         if segment.text.isEmpty {
             return [Token(id: segment.id + "#0", segmentID: segment.id, text: "No transcript · \(segment.duration.seconds1)", isFirst: true, isLast: true)]
@@ -331,3 +335,4 @@ private struct TranscriptCorrection: View {
         .onAppear { text = segment.text }
     }
 }
+

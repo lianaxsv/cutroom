@@ -191,7 +191,7 @@ final class Store {
             proposed.pace = [:]
             proposed.order = proposed.originalOrder
             Analyzer.applyStyle(value, to: &proposed)
-            if previous.pace != value.pace { project.pace = proposed.pace }
+            if previous.pace != value.pace { project.pace = [:]; project.pauseRetention = nil }
             if previous.order != value.order { project.order = proposed.order }
             project.style = value
         }
@@ -238,26 +238,45 @@ final class Store {
         }
     }
 
-    /// Sets a beat's speed. Speeding up a second beat teaches the style to pace briskly.
-    func setPace(_ rate: Double, beat beatID: String, in id: UUID) {
-        guard let project = project(id) else { return }
-        var paces = project.pace
-        paces[beatID] = abs(rate - 1) < 0.005 ? nil : rate
-        var lesson: Lesson?
-        if paces.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural {
-            lesson = Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }
+    /// Pair two recordings from the same video. A donor belongs to exactly one pair.
+    func linkTake(_ donorID: String, to beatID: String, in id: UUID) {
+        guard let project = project(id), donorID != beatID, project.beat(donorID) != nil, project.beat(beatID) != nil,
+              project.alternateTakes?[beatID] == nil, project.alternateTakes?[donorID] == nil,
+              !(project.alternateTakes ?? [:]).values.contains(donorID), !(project.alternateTakes ?? [:]).values.contains(beatID) else { return }
+        update(id) {
+            if $0.alternateTakes == nil { $0.alternateTakes = [:] }
+            $0.alternateTakes?[beatID] = donorID
+            // A cold open must not reintroduce footage from the unselected recording.
+            $0.useOpener = false
         }
-        apply(lesson, in: id) { $0.pace = paces }
     }
 
-    /// Kept for callers that finish a pacing gesture; `setPace` already does the learning.
-    func paceEdited(in id: UUID) {
-        guard let project = project(id), project.pace.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural else { return }
-        apply(Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }, in: id) { _ in }
+    func selectTake(_ alternate: Bool, beat beatID: String, in id: UUID) {
+        guard project(id)?.alternateTakes?[beatID] != nil else { return }
+        update(id) {
+            if $0.selectedAlternates == nil { $0.selectedAlternates = [] }
+            if alternate { $0.selectedAlternates?.insert(beatID) } else { $0.selectedAlternates?.remove(beatID) }
+            $0.useOpener = false
+        }
+    }
+
+    func unlinkTake(_ beatID: String, in id: UUID) {
+        update(id) { $0.alternateTakes?[beatID] = nil; $0.selectedAlternates?.remove(beatID) }
+    }
+
+    /// A new graph gesture replaces pause decisions for this beat; subsequent review choices override it.
+    func setPauseRetention(_ fraction: Double, beat beatID: String, in id: UUID) {
+        guard fraction.isFinite, let beat = project(id)?.activeBeat(beatID), beat.segments.contains(where: { $0.kind == .pause }) else { return }
+        update(id) {
+            if $0.pauseRetention == nil { $0.pauseRetention = [:] }
+            $0.pauseRetention?[beatID] = min(1, max(0, fraction))
+            for pause in beat.segments where pause.kind == .pause { $0.decisions[pause.id] = nil }
+        }
     }
 
     func show(_ title: String, _ message: String) {
         toast = Toast(title: title, message: message)
     }
 }
+
 

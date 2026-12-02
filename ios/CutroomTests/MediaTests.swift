@@ -191,6 +191,47 @@ final class MediaTests: XCTestCase {
         XCTAssertNil(model.player.currentItem, "An empty edit must not restore an obsolete composition")
     }
 
+    @MainActor func testSelectedRecordingAndPausePacingReachPreviewAndExport() async throws {
+        let media = try await sample()
+        let originalBytes = try Data(contentsOf: media.url)
+        var project = Fixture.project()
+        project.alternateTakes = ["hook": "adenosine"]
+        project.selectedAlternates = ["hook"]
+        project.pauseRetention = ["hook": 0.5]
+        // Render the selected recording only to keep the regression quick.
+        project.order = ["hook", "adenosine"]
+        let clips = EditEngine.clips(for: project, style: Style())
+        XCTAssertEqual(clips.first?.start, 5)
+        XCTAssertTrue(clips.allSatisfy { $0.rate == 1 && $0.beatID == "hook" })
+        XCTAssertEqual(EditEngine.duration(of: clips), 6.85, accuracy: 0.001)
+        let model = PlayerModel()
+        defer { model.detach() }
+        model.load(media, clips: clips)
+        model.play()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        XCTAssertGreaterThan(model.player.currentTime().seconds, 0)
+        model.pause()
+        let composition = try Composer.compose(media, clips: clips)
+        let videos = try await composition.loadTracks(withMediaType: .video)
+        let audios = try await composition.loadTracks(withMediaType: .audio)
+        let video = try XCTUnwrap(videos.first)
+        let audio = try XCTUnwrap(audios.first)
+        let videoSegments = try await video.load(.segments).filter { !$0.isEmpty }
+        let audioSegments = try await audio.load(.segments).filter { !$0.isEmpty }
+        XCTAssertEqual(videoSegments.count, audioSegments.count)
+        for (v, a) in zip(videoSegments, audioSegments) {
+            XCTAssertEqual(v.timeMapping.source.start.seconds, a.timeMapping.source.start.seconds, accuracy: 0.003)
+            XCTAssertEqual(v.timeMapping.target.start.seconds, a.timeMapping.target.start.seconds, accuracy: 0.003)
+            XCTAssertEqual(v.timeMapping.target.duration.seconds, v.timeMapping.source.duration.seconds, accuracy: 0.003)
+        }
+        let outURL = try await Exporter.export(media, clips: clips, captions: EditEngine.captionCues(for: project, style: Style()), title: "Takes and pauses") { _ in }
+        defer { try? FileManager.default.removeItem(at: outURL) }
+        let out = try await Composer.load(outURL)
+        XCTAssertEqual(out.duration, model.duration, accuracy: 0.1)
+        XCTAssertNotNil(out.audioTrack)
+        XCTAssertEqual(try Data(contentsOf: media.url), originalBytes, "Export must leave the original untouched")
+    }
+
     /// Share of near-white pixels in the caption band.
     private static func whiteFraction(_ image: CGImage) -> Double {
         let w = image.width, h = image.height
@@ -209,4 +250,5 @@ final class MediaTests: XCTestCase {
         return Double(white) / Double(total)
     }
 }
+
 

@@ -212,7 +212,7 @@ private struct ReviewCard: View {
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text("Beat \((project.order.firstIndex(of: item.beat.id) ?? 0) + 1) · \(item.beat.title)")
+                    Text("Beat \((project.activeOrder.firstIndex(of: item.beat.id) ?? 0) + 1) · \(item.beat.title)")
                     Spacer()
                     Text(segment.duration.seconds1).monospacedDigit()
                 }
@@ -242,4 +242,5 @@ private struct ReviewCard: View {
             .rotationEffect(.degrees(angle))
     }
 }
+
 
