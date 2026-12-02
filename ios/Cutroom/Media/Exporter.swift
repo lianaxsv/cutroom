@@ -29,6 +29,10 @@ enum Exporter {
                 request.finish(with: frame, context: nil)
             }
             session.videoComposition = video
+        } else {
+            // Always render through a video composition. Without one, a re-timed beat with footage after it makes the
+            // encoder fail (error -16364), so a single Pacing change would break export.
+            session.videoComposition = try await AVMutableVideoComposition.videoComposition(withPropertiesOf: composition)
         }
 
         let safe = title.components(separatedBy: CharacterSet.alphanumerics.union(.whitespaces).inverted).joined()

@@ -141,7 +141,8 @@ final class ImportModel {
 
             var project = Project(title: Self.title(from: words, fallback: name), media: .file(stored), duration: media.duration,
                                   beats: result.beats, order: result.beats.map(\.id), openerCandidate: result.opener, note: note)
-            project.burnCaptions = !words.isEmpty
+            // Captions start off: a video that already has captions on it would get a second set on top.
+            project.burnCaptions = false
             Analyzer.applyStyle(store.style, to: &project)
             store.add(project)
             projectID = project.id
@@ -163,9 +164,14 @@ final class ImportModel {
     private static let openers: Set<String> = ["okay", "so", "um", "uh", "well", "alright", "right", "hey", "hi", "hello", "yeah", "and", "now", "like", "basically", "guys", "everyone", "everybody"]
 
     /// A title from the first thing said, skipping the throat-clearing.
+    private static let dangling: Set<String> = ["of", "the", "a", "an", "and", "or", "but", "to", "in", "on", "at", "for", "with", "by", "from", "into", "about", "behind", "is", "are", "that", "so"]
+
     static func title(from words: [Word], fallback: String?) -> String {
         let spoken = words.drop { openers.contains(Analyzer.normalize($0.text)) }
-        let text = spoken.prefix(6).map(\.text).joined(separator: " ")
+        // Six words, minus any left hanging at the end ("…the science of").
+        var lead = Array(spoken.prefix(6))
+        while lead.count > 2, let last = lead.last, dangling.contains(Analyzer.normalize(last.text)) { lead.removeLast() }
+        let text = lead.map(\.text).joined(separator: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,.;:—-"))
         if text.count >= 8 {
             let short = text.count > 34 ? String(text.prefix(34)).trimmingCharacters(in: .whitespaces) + "…" : text

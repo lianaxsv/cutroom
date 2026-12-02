@@ -57,7 +57,9 @@ struct StoryTab: View {
             Thumb(url: store.mediaURL(for: project), time: (opener?.start ?? beat.start) + 0.6)
                 .frame(width: 96, height: 108)
             VStack(alignment: .leading, spacing: 2) {
-                Text(beat.title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                // One long word shrinks to fit instead of breaking mid-word.
+                Text(beat.title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(beat.title.contains(" ") ? 2 : 1).minimumScaleFactor(0.7)
                 Text(EditEngine.beatDuration(beat.id, in: clips).seconds1).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Theme.ink2)
             }
             .padding(.horizontal, 8)

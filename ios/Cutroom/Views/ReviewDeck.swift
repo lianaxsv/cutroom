@@ -128,7 +128,7 @@ struct ReviewDeck: View {
         let cut = all.filter { EditEngine.isCut($0.segment, in: project, style: store.style) }.count
         return VStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 34)).foregroundStyle(Theme.kept)
-            Text("All \(all.count) suggestions reviewed.")
+            Text(all.count == 1 ? "The one suggestion is reviewed." : "All \(all.count) suggestions reviewed.")
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
             Text("\(cut) cut, \(all.count - cut) kept. Edited length \(EditEngine.duration(of: clips).clock).")
                 .font(.system(size: 14)).foregroundStyle(Theme.ink2)

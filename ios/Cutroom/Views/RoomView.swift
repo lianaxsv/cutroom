@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Home: projects in progress, the creator's style, and New cut.
+/// Home: projects in progress, exported ones, the creator's style, and New cut.
 struct RoomView: View {
     @Environment(Store.self) private var store
     @Binding var path: [Route]
@@ -31,16 +31,27 @@ struct RoomView: View {
                     .padding(.top, 10)
                     .padding(.bottom, 18)
 
-                    sectionTitle(store.projects.isEmpty ? "No projects yet" : "In progress")
                     if store.projects.isEmpty {
+                        sectionTitle("No projects yet")
                         emptyState
                     } else {
-                        VStack(spacing: 12) {
-                            ForEach(Array(store.projects.enumerated()), id: \.element.id) { index, project in
-                                if index == 0 { hero(project) } else { row(project) }
+                        // Two lists, so a finished video is not shown as still in progress.
+                        if !active.isEmpty {
+                            sectionTitle("In progress")
+                            VStack(spacing: 12) {
+                                ForEach(Array(active.enumerated()), id: \.element.id) { index, project in
+                                    if index == 0 { hero(project) } else { row(project) }
+                                }
                             }
+                            .padding(.horizontal, 16)
                         }
-                        .padding(.horizontal, 16)
+                        if !exported.isEmpty {
+                            sectionTitle("Exported").padding(.top, active.isEmpty ? 0 : 26)
+                            VStack(spacing: 12) {
+                                ForEach(exported) { project in row(project) }
+                            }
+                            .padding(.horizontal, 16)
+                        }
                     }
 
                     sectionTitle("Default cuts").padding(.top, 26)
@@ -127,6 +138,12 @@ struct RoomView: View {
         }
     }
 
+    private var active: [Project] { store.projects.filter { $0.exportedAt == nil } }
+    /// Most recently exported first.
+    private var exported: [Project] {
+        store.projects.filter { $0.exportedAt != nil }.sorted { ($0.exportedAt ?? .distantPast) > ($1.exportedAt ?? .distantPast) }
+    }
+
     private func begin(_ url: URL, name: String?) {
         importer.start(source: url, name: name, store: store)
         path.append(.importing)
@@ -142,7 +159,7 @@ struct RoomView: View {
 
     private func summary(_ project: Project) -> String {
         let cuts = EditEngine.cutCount(in: project, style: store.style)
-        let state = project.exportedAt != nil ? "exported" : (project.decisions.isEmpty ? "ready to edit" : "\(cuts) cuts so far")
+        let state = project.exportedAt != nil ? "exported" : (project.decisions.isEmpty ? "ready to edit" : "\(cuts) \(cuts == 1 ? "cut" : "cuts") so far")
         return "\(project.duration.clock) raw · \(project.beats.count) \(project.beats.count == 1 ? "beat" : "beats") · \(state)"
     }
 
@@ -201,6 +218,7 @@ struct RoomView: View {
         .contextMenu { menu(project) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("project-\(project.title)")
     }
 
     @ViewBuilder private func menu(_ project: Project) -> some View {

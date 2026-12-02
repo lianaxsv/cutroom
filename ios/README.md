@@ -29,13 +29,13 @@ To try it without a phone, pick an iPhone simulator and press Run. Everything wo
 
 | Screen | What works |
 | --- | --- |
-| Room | Projects, the default cuts, New cut (Photos, Files, or the built-in sample). Long-press a project to rename, reset or delete it. |
+| Room | Projects in two lists, In progress and Exported, the default cuts, and New cut (Photos, Files, or the built-in sample). Long-press a project to rename, reset or delete it. |
 | Import | Copies the video into the app, measures silences, transcribes with word timings, splits it into beats, flags suggested cuts, applies the saved style. |
 | Edit | The one place to keep or cut, with two views of the same suggestions. **Transcript**: cuts colored by reason; tap a cut to see why and keep it or cut it, tap a line to play from it, press and hold any line to cut it or fix its text. **One by one**: the same suggestions as cards; swipe left to cut, right to keep. A choice made in either view shows in the other, and the app remembers which view you used last. |
 | Story | Hold and drag beats to reorder. One switch, "Start the video with this line", opens on a strong line from later in the video; the line then plays once, at the start. |
 | Pacing | Drag a beat's handle to change its speed (0.75× to 1.5×, pitch corrected). The timeline shows each beat's new length. |
 | Compare | Original and edit side by side, how much shorter the edit is, and a "What changed" list grouped by kind (pauses, fillers, retakes, asides, your own cuts, the opening line, beat order, speed). It is read-only: nothing to decide here. |
-| Export | Renders a real MP4 of the edit, with optional burned-in captions. Save to Photos or share. |
+| Export | Renders a real MP4 of the edit, with optional burned-in captions (off until switched on). Save to Photos or share. |
 
 Undo is the arrow next to Export. Projects and the style are saved on the phone.
 
@@ -68,7 +68,7 @@ cd ios
 xcodebuild test -project Cutroom.xcodeproj -scheme Cutroom -destination 'platform=iOS Simulator,name=iPhone 17e' CODE_SIGNING_ALLOWED=NO
 ```
 
-35 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
+36 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
 
 **Unit tests (`CutroomTests`)**
 
@@ -175,3 +175,18 @@ After using the app on a phone, the team found it offered the same action in sev
 Saves made before this change still open. Tests were updated to match: 35 unit tests and the UI walkthroughs pass on the iPhone 17e simulator, and the six-video import run passes.
 
 AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, made these changes from the team's feedback and ran the tests.
+
+## Fourth follow-up: a first-time walkthrough with four creator videos
+
+Four of the creator's finished reels (48 to 79 seconds, 720×1280) were picked through the Photos picker in the Simulator and taken through every tab to export, the way someone new to the app would. One real bug came out of it, plus some smaller fixes.
+
+- **Fixed: export failed after re-timing a beat in the middle.** Changing the speed of any beat that has footage after it made export stop with "The operation could not be completed" (AVFoundation error -16364). The first and last beats were not affected, which is why earlier tests passed. Export now always renders through a video composition, the path captions already used. `testExportWithAMiddleBeatRetimed` fails without the fix.
+- **Captions start off.** They were on for every import, which drew a second set over a video that already has captions.
+- **The Room has two lists.** Exported projects used to sit under "In progress". They now have their own list, most recently exported first.
+- Imported titles drop a word left hanging at the end ("…the science of"). The line being played is shaded gray instead of a red that read as the Retake color. A one-word storyboard title shrinks to fit instead of breaking. "1 cut", not "1 cuts".
+
+36 unit tests and the 3 UI walkthroughs pass on the iPhone 17e simulator, and the import-to-export run passes on the four videos.
+
+Still not verified: import, speech recognition and export on a physical iPhone. Recognition makes mistakes on technical words ("biotech", "BRCA2"); a title can be renamed from the Room and a line corrected with Edit text.
+
+AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, ran the walkthrough, found and fixed the export failure, and made the other changes.

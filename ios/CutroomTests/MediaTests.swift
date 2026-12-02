@@ -78,7 +78,7 @@ final class MediaTests: XCTestCase {
         XCTAssertNotNil(store.mediaURL(for: project))
         #if targetEnvironment(simulator)
         XCTAssertTrue(EditEngine.suggestions(in: project).contains { $0.segment.kind == .aside }, "the transcript was used")
-        XCTAssertTrue(project.burnCaptions)
+        XCTAssertFalse(project.burnCaptions, "captions are opt-in on an imported video")
         #endif
         XCTAssertEqual(mediaFiles().subtracting(before).count, 1, "only the finished import keeps a copy")
         XCTAssertTrue(importer.fileLabel.hasPrefix("second.mp4"))
@@ -208,5 +208,22 @@ final class MediaTests: XCTestCase {
         }
         return Double(white) / Double(total)
     }
-}
 
+    /// A beat in the middle played faster, with footage after it. Without a video composition the encoder rejects this.
+    func testExportWithAMiddleBeatRetimed() async throws {
+        let media = try await sample()
+        var project = Fixture.project()
+        let middle = project.order[2]
+        project.pace[middle] = 1.4
+        project.pace[project.order[4]] = 0.8
+        let clips = EditEngine.clips(for: project, style: Style())
+        XCTAssertTrue(clips.contains { $0.beatID == middle && abs($0.rate - 1.4) < 0.001 })
+        let url = try await Exporter.export(media, clips: clips, captions: [], title: "Retimed") { _ in }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let out = try await Composer.load(url)
+        XCTAssertEqual(out.duration, EditEngine.duration(of: clips), accuracy: 0.2)
+        XCTAssertNotNil(out.audioTrack)
+        XCTAssertTrue(out.isPortrait)
+        XCTAssertEqual(out.displaySize.width, 540, accuracy: 2)
+    }
+}
