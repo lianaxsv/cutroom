@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The original next to the edit, and every change with a switch to undo it.
+/// The original next to the edit, and a short read-only list of what changed. Nothing is decided here.
 struct CompareTab: View {
     @Environment(Store.self) private var store
     var project: Project
@@ -8,8 +8,8 @@ struct CompareTab: View {
     var editor: EditorModel
 
     var body: some View {
-        let changes = EditEngine.changes(in: project, style: store.style)
         let edited = EditEngine.duration(of: clips)
+        let rows = EditEngine.overview(of: project, style: store.style)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Group {
@@ -29,19 +29,34 @@ struct CompareTab: View {
                 }
                 .padding(.top, 4)
 
-                Text(summary(edited))
-                    .font(.system(size: 13))
+                Text(headline(edited))
+                    .font(.system(size: 14))
                     .foregroundStyle(Theme.ink2)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 10)
+                    .padding(.top, 14)
+                    .accessibilityIdentifier("compareSummary")
 
-                Text("Changes").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).padding(.top, 20)
-                if changes.isEmpty {
-                    Text("Nothing is changed yet.").font(.system(size: 14)).foregroundStyle(Theme.ink2).padding(.top, 8)
-                } else {
+                // A read-only overview. Decisions are made in Edit, Story and Pacing; this only reports them.
+                if !rows.isEmpty {
+                    Text("What changed").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).padding(.top, 20)
                     VStack(spacing: 0) {
-                        ForEach(Array(changes.enumerated()), id: \.element.id) { index, change in
-                            ChangeRow(change: change, last: index == changes.count - 1) { toggle(change) }
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            HStack(alignment: .top, spacing: 12) {
+                                Circle().fill(row.kind?.color ?? Theme.ink3).frame(width: 9, height: 9).padding(.top, 6)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                                    Text(row.detail).font(.system(size: 12.5)).foregroundStyle(Theme.ink2)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .overlay(alignment: .bottom) {
+                                if index < rows.count - 1 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 35) }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("overview-\(row.id)")
                         }
                     }
                     .card(radius: 14)
@@ -53,11 +68,11 @@ struct CompareTab: View {
         }
     }
 
-    private func summary(_ edited: Double) -> String {
+    private func headline(_ edited: Double) -> String {
         let saved = project.duration - edited
-        if abs(saved) < 0.05 { return "Same length as the original." }
-        let percent = Int((abs(saved) / max(project.duration, 0.1) * 100).rounded())
-        return saved > 0 ? "\(saved.seconds1) shorter, \(percent)% tighter." : "\((-saved).seconds1) longer than the original."
+        if saved > 0.05 { return "\(saved.seconds1) shorter than the original" }
+        if saved < -0.05 { return "\((-saved).seconds1) longer than the original" }
+        return "Same length as the original"
     }
 
     private func side(_ label: String, _ time: String, player: PlayerModel, strong: Bool, portrait: Bool) -> some View {
@@ -71,63 +86,5 @@ struct CompareTab: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("compare-\(label)")
-    }
-
-    private func toggle(_ change: Change) {
-        switch change.kind {
-        case .segment(let segment, _):
-            if change.isOn {
-                if segment.kind == nil { store.clearDecision(segment.id, in: project.id) } else { store.decide(segment, .keep, in: project.id) }
-            } else {
-                store.decide(segment, .cut, in: project.id)
-            }
-        case .opener:
-            store.update(project.id) { $0.useOpener.toggle() }
-        case .order:
-            store.update(project.id) { $0.order = $0.originalOrder }
-        case .pace:
-            store.update(project.id) { $0.pace = [:] }
-        }
-    }
-}
-
-private struct ChangeRow: View {
-    var change: Change
-    var last: Bool
-    var toggle: () -> Void
-
-    private var tagColor: Color {
-        if case .segment(let segment, _) = change.kind, let kind = segment.kind { return kind.textColor }
-        return Theme.ink2
-    }
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: change.isOn ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(change.isOn ? Theme.accent : Theme.ink3)
-                    .opacity(change.canToggle ? 1 : 0.4)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(change.title).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
-                        Text(change.tag).font(.system(size: 12, weight: .semibold)).foregroundStyle(tagColor)
-                    }
-                    Text(change.detail).font(.system(size: 12.5)).foregroundStyle(Theme.ink2).lineLimit(2).multilineTextAlignment(.leading)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-            .overlay(alignment: .bottom) {
-                if !last { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 46) }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(!change.canToggle)
-        .accessibilityLabel("\(change.title), \(change.detail)")
-        .accessibilityAddTraits(change.isOn ? .isSelected : [])
-        .accessibilityIdentifier("change-\(change.id)")
     }
 }

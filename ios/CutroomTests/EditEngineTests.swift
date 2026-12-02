@@ -90,18 +90,42 @@ final class EditEngineTests: XCTestCase {
         XCTAssertEqual(EditEngine.nextEditTime(fromSource: 13.95, in: plain), EditEngine.editTime(forSource: 14.15, in: plain)!, accuracy: 0.001)
     }
 
-    func testManualCutAndChangesList() {
+    func testManualCutCountsAndPlaysLikeAnyOtherCut() {
         var project = Fixture.project()
+        let before = EditEngine.cutCount(in: project, style: style)
+        let length = EditEngine.editedDuration(of: project, style: style)
         project.decisions["tolerance-1"] = .cut
-        project.order = ["hook", "genetics", "adenosine", "block", "crash", "tolerance"]
-        project.pace["block"] = 1.1
+        XCTAssertEqual(EditEngine.cutCount(in: project, style: style), before + 1)
+        XCTAssertEqual(EditEngine.editedDuration(of: project, style: style), length - 2, accuracy: 0.001)
+        // A line the opening has borrowed is not counted as a cut.
         project.useOpener = true
-        let changes = EditEngine.changes(in: project, style: style)
-        XCTAssertTrue(changes.contains { $0.id == "tolerance-1" && $0.isOn && $0.tag == "Your cut" })
-        XCTAssertTrue(changes.contains { $0.id == "genetics-2" && !$0.canToggle })
-        XCTAssertTrue(changes.contains { $0.id == "order" })
-        XCTAssertTrue(changes.contains { $0.id == "pace" })
-        XCTAssertTrue(changes.contains { $0.id == "opener" && $0.isOn })
+        XCTAssertEqual(EditEngine.cutCount(in: project, style: style), before)
+    }
+
+    /// The Compare overview: grouped, in plain words, and only what actually changed.
+    func testOverviewGroupsWhatChanged() {
+        var project = Fixture.project()
+        XCTAssertEqual(EditEngine.overview(of: project, style: style).map(\.id), ["pause", "filler", "retake", "aside"])
+        let fillers = EditEngine.overview(of: project, style: style).first { $0.id == "filler" }!
+        XCTAssertEqual(fillers.title, "2 fillers cut")
+        XCTAssertTrue(fillers.detail.contains("“um,”") && fillers.detail.contains("saves 0.5s"), fillers.detail)
+        XCTAssertEqual(EditEngine.overview(of: project, style: style).first { $0.id == "pause" }?.title, "1 pause cut")
+
+        project.decisions["genetics-2"] = .keep
+        project.decisions["tolerance-1"] = .cut
+        project.useOpener = true
+        project.order = ["hook", "crash", "adenosine", "block", "genetics", "tolerance"]
+        project.pace["block"] = 1.25
+        let rows = EditEngine.overview(of: project, style: style)
+        XCTAssertEqual(rows.map(\.id), ["pause", "filler", "retake", "manual", "opener", "order", "pace"])
+        XCTAssertEqual(rows.first { $0.id == "manual" }?.title, "1 line you cut")
+        XCTAssertEqual(rows.first { $0.id == "order" }?.detail.hasPrefix("Hook → The crash → Adenosine"), true)
+        XCTAssertEqual(rows.first { $0.id == "pace" }?.detail, "Blocking the signal 1.25×")
+
+        // Nothing changed, nothing listed.
+        var untouched = Fixture.project()
+        for segment in untouched.beats.flatMap(\.segments) where segment.kind != nil { untouched.decisions[segment.id] = .keep }
+        XCTAssertTrue(EditEngine.overview(of: untouched, style: style).isEmpty)
     }
 
     func testCaptionCuesFollowTheEdit() {

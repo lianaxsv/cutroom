@@ -15,7 +15,10 @@ struct CutroomApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") {
             let url = Store.documents.appendingPathComponent("cutroom-uitest.json")
-            if arguments.contains("-reset") { try? FileManager.default.removeItem(at: url) }
+            if arguments.contains("-reset") {
+                try? FileManager.default.removeItem(at: url)
+                UserDefaults.standard.removeObject(forKey: "editMode")
+            }
             return Store(fileURL: url)
         }
         #endif

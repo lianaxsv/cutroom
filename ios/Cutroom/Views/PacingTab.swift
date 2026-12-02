@@ -26,7 +26,7 @@ struct PacingTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 TabHeader(title: "Pacing", trailing: total.clock)
-                Text("Drag a handle up to speed that beat up, down to slow it. Pitch stays natural. Silences are handled separately, under Pauses.")
+                Text("Drag a dot up to play that part faster, down to slow it.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -131,7 +131,6 @@ struct PacingTab: View {
                         .accessibilityAdjustableAction { direction in
                             let next = min(Self.range.upperBound, max(Self.range.lowerBound, project.rate(beat.id) + (direction == .increment ? 0.05 : -0.05)))
                             store.setPace(next, beat: beat.id, in: project.id)
-                            store.paceEdited(in: project.id)
                         }
                         .accessibilityIdentifier("pace-\(beat.id)")
                 }
@@ -154,7 +153,6 @@ struct PacingTab: View {
             .onEnded { _ in
                 if let value = live[beat.id] {
                     store.setPace(value, beat: beat.id, in: project.id)
-                    store.paceEdited(in: project.id)
                 }
                 live[beat.id] = nil
                 active = nil

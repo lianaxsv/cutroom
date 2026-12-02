@@ -15,7 +15,8 @@ struct TranscriptTab: View {
                 TabHeader(title: "Transcript",
                           trailing: "\(EditEngine.cutCount(in: project, style: store.style)) cuts · \(EditEngine.duration(of: clips).clock)")
                 legend.padding(.top, 8)
-                Text("Tap a line to play from it. Tap a colored cut to keep or cut it. Press and hold a line to cut it or correct its text.")
+                Text("Crossed-out parts are cut. Tap one to keep it. Hold any line to cut it or fix its text.")
+                    .accessibilityIdentifier("transcriptHint")
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)

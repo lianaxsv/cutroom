@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One suggested cut at a time. Swipe left to cut, right to keep.
-struct ReviewTab: View {
+/// The same suggested cuts the transcript shows, one card at a time. Swipe left to cut, right to keep.
+/// It is a second view of the Edit tab, not a separate step: a choice made here shows in the transcript and the other way round.
+struct ReviewDeck: View {
     @Environment(Store.self) private var store
     var project: Project
     var clips: [Clip]
@@ -35,12 +36,12 @@ struct ReviewTab: View {
     var body: some View {
         let queue = queue
         VStack(spacing: 0) {
-            TabHeader(title: "Review cuts", trailing: queue.isEmpty ? "Done" : "\(all.count - queue.count + 1) of \(all.count)")
+            TabHeader(title: "Suggested cuts", trailing: queue.isEmpty ? "Done" : "\(all.count - queue.count + 1) of \(all.count)")
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
 
             if all.isEmpty {
-                empty("No suggested cuts in this video.", detail: "You can still cut any line from the transcript: press and hold it.")
+                empty("No suggested cuts in this video.", detail: "Switch to Transcript to cut any line yourself: press and hold it.")
             } else if let top = queue.first {
                 ZStack {
                     if queue.count > 1 {
@@ -135,7 +136,7 @@ struct ReviewTab: View {
                 Button("Review \(everything.count - all.count) shorter pauses too") { includeMinor = true }
                     .font(.system(size: 14, weight: .semibold))
                     .padding(.top, 6)
-                Text("They are kept for now. Tap one in the transcript to cut it.")
+                Text("They are kept for now.")
                     .font(.system(size: 12.5)).foregroundStyle(Theme.ink2)
             }
             Button("Review again") {
@@ -224,6 +225,7 @@ private struct ReviewCard: View {
         }
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
         .shadow(color: Color(hex: 0x321E0F, alpha: 0.18), radius: 16, y: 10)
         .overlay(alignment: .topLeading) { if stamp == .keep { stampView("KEEP", Theme.kept, 8).padding(16) } }

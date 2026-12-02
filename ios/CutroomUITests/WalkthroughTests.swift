@@ -57,40 +57,46 @@ final class WalkthroughTests: XCTestCase {
         shot("room")
         project.tap()
 
-        // Edit: play, pause, open a suggestion and keep it, undo.
+        // Edit: play, pause. Cutting a short pause the app had left in teaches this video to cut shorter pauses:
+        // the chip says so. Undo takes back the cut and the lesson together.
         let play = element("playPause")
         XCTAssertTrue(play.waitForExistence(timeout: 10))
         play.tap()
         sleep(2)
         play.tap()
         shot("edit")
+        XCTAssertTrue(app.buttons["Pauses, cut over 0.5s"].exists)
+        XCTAssertFalse(element("tab-review").exists, "keeping and cutting lives in the Edit tab only")
         let suggestion = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'seg-' AND label BEGINSWITH '❙❙'")).firstMatch
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), "a pause chip is in the transcript")
         suggestion.tap()
-        let keep = element("popover-Keep it")
-        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("popover-Keep it").waitForExistence(timeout: 5))
         shot("edit-popover")
         element("popover-Cut").tap()
+        XCTAssertTrue(app.buttons["Pauses, cut over 0.25s"].waitForExistence(timeout: 5), "the Pauses chip follows the cut")
+        shot("edit-learned")
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
         app.buttons["Undo"].tap()
+        XCTAssertTrue(app.buttons["Pauses, cut over 0.5s"].waitForExistence(timeout: 5), "undo takes the lesson back too")
+        shot("edit-after-undo")
 
-        // Review: decide every card, alternating, with one swipe.
-        tab("review")
+        // The same cuts, one card at a time. It is a second view of this tab: what is decided here shows in the transcript.
+        app.buttons["One by one"].tap()
         let card = element("reviewCard")
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        shot("review")
+        shot("edit-one-by-one")
         card.swipeRight()
-        var guardCount = 0
-        while element("reviewCut").waitForExistence(timeout: 1.5), guardCount < 30 {
-            (guardCount % 2 == 0 ? element("reviewCut") : element("reviewKeep")).tap()
-            guardCount += 1
-        }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'suggestions reviewed'")).firstMatch.waitForExistence(timeout: 5))
-        // Cutting a pause the style would have kept taught this project: its chip says so.
-        XCTAssertTrue(app.buttons["Pauses, Tightest"].exists, "the Pauses chip follows the correction")
-        shot("review-done")
+        XCTAssertTrue(element("reviewCut").waitForExistence(timeout: 5))
+        element("reviewCut").tap()
+        XCTAssertTrue(app.buttons["Pauses, cut over 0.25s"].waitForExistence(timeout: 5), "a card decision teaches the same setting")
+        app.buttons["Transcript"].tap()
+        let cutPauses = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'seg-' AND label BEGINSWITH '❙❙'"))
+        XCTAssertTrue(cutPauses.firstMatch.waitForExistence(timeout: 5), "back in the transcript")
+        XCTAssertFalse(element("reviewCard").exists)
+        XCTAssertGreaterThanOrEqual(cutPauses.count, 2)
+        shot("edit-transcript-after-cards")
 
-        // Story: drag the last visible beat onto the second, then pick the cold open.
+        // Story: drag the third beat onto the second, then switch the opening line on.
         tab("story")
         let beats = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'beat-'"))
         XCTAssertGreaterThanOrEqual(beats.count, 3)
@@ -105,12 +111,13 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertNotEqual(before, after, "dragging a beat reorders the storyboard")
         shot("story-reordered")
         app.swipeUp()
-        let take2 = element("take2")
-        if take2.waitForExistence(timeout: 3) {
-            take2.tap()
-            XCTAssertTrue(take2.isSelected)
-            shot("story-take2")
-        }
+        let opening = element("openingToggle")
+        XCTAssertTrue(opening.waitForExistence(timeout: 5), "the sample has a line to open with")
+        shot("story-opening-off")
+        opening.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'It plays first'")).firstMatch.waitForExistence(timeout: 5),
+                      "the switch turned the opening line on")
+        shot("story-opening-on")
 
         // Pacing: drag two handles up.
         tab("pacing")
@@ -124,15 +131,19 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Reset every beat'")).firstMatch.waitForExistence(timeout: 5), "a speed changed")
         shot("pacing")
 
-        // Compare: both players and the list are there; switch one change off and on.
+        // Compare: before and after, then a short read-only list of what changed.
         tab("compare")
         XCTAssertTrue(element("compare-Original").waitForExistence(timeout: 5))
         XCTAssertTrue(element("compare-Edited").exists)
+        XCTAssertTrue(element("compareSummary").waitForExistence(timeout: 5))
         shot("compare")
-        let change = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'change-'")).firstMatch
-        XCTAssertTrue(change.waitForExistence(timeout: 5))
-        change.tap()
-        change.tap()
+        app.swipeUp()
+        for row in ["pause", "opener", "order", "pace"] {
+            XCTAssertTrue(element("overview-\(row)").waitForExistence(timeout: 5), "the overview lists \(row)")
+        }
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'change-'")).firstMatch.exists,
+                       "the overview reports; it has no switches")
+        shot("compare-overview")
 
         // Export, save to Photos (allowing the system prompt the first time), then back to the Room.
         exportAndWait("sample")
@@ -160,8 +171,8 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout: 20))
 
         // Style can be edited directly.
-        app.buttons["Asides, Trim"].tap()
-        XCTAssertTrue(app.navigationBars["Style for new cuts"].waitForExistence(timeout: 5))
+        app.buttons["Asides, Cut"].tap()
+        XCTAssertTrue(app.navigationBars["Default cuts"].waitForExistence(timeout: 5))
         app.buttons["Keep"].firstMatch.tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Asides, Keep"].waitForExistence(timeout: 5))
@@ -204,31 +215,20 @@ final class WalkthroughTests: XCTestCase {
         shot("edges-text-corrected")
 
         // The style sheet opened from a chip changes this cut only.
-        app.buttons["Pauses, Tight"].tap()
-        XCTAssertTrue(app.navigationBars["This cut’s style"].waitForExistence(timeout: 5))
-        app.buttons["Tightest"].firstMatch.tap()
+        app.buttons["Pauses, cut over 0.5s"].tap()
+        XCTAssertTrue(app.navigationBars["Cuts in this video"].waitForExistence(timeout: 5))
+        app.buttons["0.25s"].firstMatch.tap()
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["Pauses, Tightest"].waitForExistence(timeout: 5))
-        tab("compare")
-        var guardCount = 0
-        while guardCount < 60 {
-            let off = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'change-' AND isSelected == false AND isEnabled == true")).firstMatch
-            guard off.exists else { break }
-            if !off.isHittable { app.swipeUp() }
-            if off.isHittable { off.tap() }
-            guardCount += 1
-        }
-        tab("edit")
-        shot("edges-after-cutting-suggestions")
+        XCTAssertTrue(app.buttons["Pauses, cut over 0.25s"].waitForExistence(timeout: 5))
         // Switching tabs quickly while it plays must not break anything.
         element("playPause").tap()
-        for name in ["review", "story", "pacing", "compare", "edit", "story", "edit"] { tab(name) }
+        for name in ["story", "pacing", "compare", "edit", "story", "compare", "edit"] { tab(name) }
         element("playPause").tap()
 
         // Leave and delete, with a confirmation. The Room's own style was not changed by the chip sheet.
         app.buttons["Back to Room"].tap()
         XCTAssertTrue(project.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Pauses, Tight"].exists, "editing one cut's style leaves the default for new cuts alone")
+        XCTAssertTrue(app.buttons["Pauses, Cut over 0.5s"].exists, "changing one video's cuts leaves the default for new videos alone")
         project.press(forDuration: 1.0)
         app.buttons["Delete"].tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).firstMatch
@@ -264,7 +264,7 @@ final class WalkthroughTests: XCTestCase {
             sleep(3)
             play.tap()
             shot("\(label)-edit")
-            for name in ["review", "story", "pacing", "compare"] {
+            for name in ["story", "pacing", "compare"] {
                 tab(name)
                 sleep(1)
                 shot("\(label)-\(name)")
