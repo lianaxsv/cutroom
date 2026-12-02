@@ -136,14 +136,25 @@ final class AnalyzerTests: XCTestCase {
         let (w, d) = words(script)
         let result = Analyzer.analyze(words: w, duration: d)
         var project = Project(title: "t", media: .file("x.mov"), duration: d, beats: result.beats, order: result.beats.map(\.id), openerCandidate: result.opener)
-        var style = Style(); style.asides = .keep; style.order = .yourWay
+        var style = Style(); style.asides = .keep
         Analyzer.applyStyle(style, to: &project)
+        XCTAssertEqual(project.style, style)
         XCTAssertTrue(project.applied.contains { $0.title == "Asides kept" })
         XCTAssertTrue(project.applied.contains { $0.title.hasPrefix("Pauses over") })
-        if project.beats.count >= 4 {
-            XCTAssertTrue(project.applied.contains { $0.title == "Payoff beat placed earlier" })
-            XCTAssertNotEqual(project.order, project.originalOrder)
-        }
+        // The style only decides cuts. Order and speed are left exactly as shot.
+        XCTAssertEqual(project.order, project.originalOrder)
+        XCTAssertTrue(project.pace.isEmpty)
+        XCTAssertEqual(project.applied.count, 2)
+    }
+
+    /// Saves from before the style was reduced to two settings still open.
+    func testOlderSavedStyleStillLoads() throws {
+        let old = #"{"pace":"brisk","pauses":"tightest","asides":"keep","order":"yourWay"}"#
+        let style = try JSONDecoder().decode(Style.self, from: Data(old.utf8))
+        XCTAssertEqual(style.pauses, .tightest)
+        XCTAssertEqual(style.asides, .keep)
+        XCTAssertEqual(Style.Pauses.tight.label, "Cut over 0.5s")
+        XCTAssertEqual(Style.Pauses.tightest.short, "0.25s")
     }
 
     @MainActor func testCorrectionsTeachTheStyle() {
@@ -156,12 +167,17 @@ final class AnalyzerTests: XCTestCase {
         XCTAssertEqual(store.style.asides, .keep)
         store.decide(shortPause, .cut, in: project.id)
         XCTAssertEqual(store.style.pauses, .tightest)
+        // Reordering and pacing are plain edits: they change this video and teach nothing.
+        let learned = store.style
+        store.toast = nil
         store.move(beat: "crash", to: 1, in: project.id)
-        XCTAssertEqual(store.style.order, .yourWay)
         XCTAssertEqual(store.project(project.id)!.order.prefix(3), ["hook", "crash", "adenosine"])
         store.setPace(1.2, beat: "block", in: project.id); store.setPace(1.15, beat: "genetics", in: project.id)
-        store.paceEdited(in: project.id)
-        XCTAssertEqual(store.style.pace, .brisk)
+        XCTAssertEqual(store.project(project.id)!.pace, ["block": 1.2, "genetics": 1.15])
+        store.setPace(1.0, beat: "block", in: project.id)
+        XCTAssertEqual(store.project(project.id)!.pace, ["genetics": 1.15])
+        XCTAssertEqual(store.style, learned)
+        XCTAssertNil(store.toast)
         store.saveNow()
         let reloaded = Store(fileURL: url)
         XCTAssertEqual(reloaded.projects.count, 1)
@@ -191,15 +207,6 @@ final class AnalyzerTests: XCTestCase {
         XCTAssertEqual(store.project(current.id)?.style?.pauses, .tightest)
         XCTAssertEqual(EditEngine.cutCount(in: store.project(current.id)!, style: store.style), before + 1)
 
-        // Reordering and pacing label the project too, without re-running the automatic reorder or speeds.
-        store.move(beat: "crash", to: 1, in: current.id)
-        XCTAssertEqual(store.project(current.id)?.style?.order, .yourWay)
-        XCTAssertEqual(store.project(current.id)?.order.prefix(3), ["hook", "crash", "adenosine"])
-        store.setPace(1.2, beat: "block", in: current.id)
-        XCTAssertEqual(store.project(current.id)?.style?.pace, .natural)
-        store.setPace(1.15, beat: "genetics", in: current.id)
-        XCTAssertEqual(store.project(current.id)?.style?.pace, .brisk)
-        XCTAssertEqual(store.project(current.id)?.pace, ["block": 1.2, "genetics": 1.15])
         XCTAssertEqual(store.project(other.id)?.style, other.style)
 
         // A project that already keeps asides learns nothing new from another keep.

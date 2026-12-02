@@ -142,15 +142,7 @@ struct ImportView: View {
 
     private func applied(_ project: Project) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Applied from your style").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                Spacer()
-                Label("Style applied", systemImage: "sparkles")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Theme.kept)
-                    .padding(.horizontal, 8).frame(height: 22)
-                    .background(Theme.keptSoft, in: Capsule())
-            }
+            Text("From your default cuts").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
             VStack(spacing: 0) {
                 ForEach(Array(project.applied.enumerated()), id: \.element.id) { index, item in
                     HStack(spacing: 12) {

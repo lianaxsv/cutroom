@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum EditorTab: String, CaseIterable, Identifiable {
-    case edit, review, story, pacing, compare
+    case edit, story, pacing, compare
     var id: String { rawValue }
 
     var label: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
@@ -9,7 +9,6 @@ enum EditorTab: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .edit: return "text.quote"
-        case .review: return "rectangle.stack"
         case .story: return "film"
         case .pacing: return "speedometer"
         case .compare: return "square.split.2x1"
@@ -116,6 +115,11 @@ struct EditorView: View {
                         Button {
                             guard let last = editor.undoStack.popLast() else { return }
                             editor.isUndoing = true
+                            // A setting that goes back to what it was is no longer marked as just learned.
+                            if let now = store.project(projectID)?.style, let then = last.style {
+                                if now.pauses != then.pauses { store.learned[projectID]?.remove("pauses") }
+                                if now.asides != then.asides { store.learned[projectID]?.remove("asides") }
+                            }
                             store.update(projectID) { $0 = last }
                         } label: {
                             Image(systemName: "arrow.uturn.backward")
@@ -143,8 +147,7 @@ struct EditorView: View {
 
             Group {
                 switch tab {
-                case .edit: TranscriptTab(project: project, clips: clips, editor: editor)
-                case .review: ReviewTab(project: project, clips: clips, editor: editor)
+                case .edit: EditTab(project: project, clips: clips, editor: editor)
                 case .story: StoryTab(project: project, clips: clips, editor: editor)
                 case .pacing: PacingTab(project: project, clips: clips, editor: editor)
                 case .compare: CompareTab(project: project, clips: clips, editor: editor)
@@ -262,7 +265,7 @@ struct Scrubber: View {
     }
 }
 
-/// The saved style, always visible while editing. A setting a correction just changed is outlined in green.
+/// What this video cuts by default, always visible while editing. A setting a keep or cut just changed is outlined in green.
 struct StyleChips: View {
     @Environment(Store.self) private var store
     @Binding var showStyle: Bool
@@ -273,10 +276,8 @@ struct StyleChips: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                chip("pace", "hare.fill", Theme.accent, "Pace", displayedStyle.pace.label)
-                chip("pauses", "timer", CutKind.pause.color, "Pauses", displayedStyle.pauses.label)
-                chip("asides", "quote.bubble.fill", CutKind.aside.color, "Asides", displayedStyle.asides.label)
-                chip("order", "arrow.up.arrow.down", Theme.kept, "Order", displayedStyle.order.label)
+                chip("pauses", "timer", CutKind.pause.color, "Pauses", displayedStyle.pauses.label.lowercased())
+                chip("asides", "quote.bubble.fill", CutKind.aside.color, "Asides", displayedStyle.asides.label.lowercased())
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)

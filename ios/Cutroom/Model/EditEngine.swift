@@ -14,25 +14,6 @@ struct Clip: Equatable, Hashable {
     var duration: Double { (end - start) / rate }
 }
 
-/// A change the edit makes to the original, for the Compare list.
-struct Change: Identifiable, Hashable {
-    enum Kind: Hashable {
-        case segment(Segment, beatTitle: String)
-        case opener
-        case order
-        case pace
-    }
-    var id: String
-    var kind: Kind
-    var title: String
-    var detail: String
-    var tag: String
-    /// True when the change is currently applied to the edit.
-    var isOn: Bool
-    /// False when the row can't be toggled right now (a line moved to the opening).
-    var canToggle = true
-}
-
 /// Turns a project (decisions in source time) into a playable list. The footage itself is never changed.
 enum EditEngine {
     static let minClip = 1.0 / 30.0
@@ -151,51 +132,57 @@ enum EditEngine {
         project.beats.flatMap { beat in beat.segments.filter { $0.kind != nil }.map { (beat, $0) } }
     }
 
-    /// Segments the creator cut by hand in the transcript.
-    static func manualCuts(in project: Project) -> [(beat: Beat, segment: Segment)] {
-        project.beats.flatMap { beat in
-            beat.segments.filter { $0.kind == nil && project.decisions[$0.id] == .cut }.map { (beat, $0) }
-        }
-    }
-
     static func cutCount(in project: Project, style: Style) -> Int {
         project.beats.flatMap(\.segments).filter {
             !isBorrowed($0, in: project) && isCut($0, in: project, style: style)
         }.count
     }
 
-    static func changes(in project: Project, style: Style) -> [Change] {
-        var list: [Change] = []
-        let all = suggestions(in: project) + manualCuts(in: project)
-        for (beat, segment) in all.sorted(by: { $0.segment.start < $1.segment.start }) {
-            let cut = isCut(segment, in: project, style: style)
-            let borrowed = isBorrowed(segment, in: project)
-            let title = segment.kind == .pause ? "Pause" : segment.text
-            let detail: String
-            if borrowed {
-                detail = "\(beat.title) · moved to the opening"
-            } else if cut {
-                detail = "\(beat.title) · cut, saves \(segment.duration.seconds1)"
-            } else {
-                detail = "\(beat.title) · kept"
-            }
-            list.append(Change(id: segment.id, kind: .segment(segment, beatTitle: beat.title), title: title, detail: detail,
-                               tag: segment.kind?.label ?? "Your cut", isOn: cut && !borrowed, canToggle: !borrowed))
+    // MARK: Overview
+
+    /// One line of the "what changed" overview. It reports; it is not a control.
+    struct OverviewRow: Identifiable, Hashable {
+        var id: String
+        /// nil for changes that are not a kind of cut (opening, order, speed, lines cut by hand).
+        var kind: CutKind?
+        var title: String
+        var detail: String
+    }
+
+    /// What the edit does to the original, grouped so a long video still reads as a handful of lines.
+    static func overview(of project: Project, style: Style) -> [OverviewRow] {
+        var rows: [OverviewRow] = []
+        let cut = project.beats.flatMap(\.segments).filter { !isBorrowed($0, in: project) && isCut($0, in: project, style: style) }
+        func quotes(_ segments: [Segment]) -> String {
+            let texts = segments.prefix(3).map { "“\($0.text.count > 44 ? String($0.text.prefix(44)) + "…" : $0.text)”" }
+            return texts.joined(separator: ", ") + (segments.count > 3 ? " and \(segments.count - 3) more" : "")
         }
-        if let opener = project.openerCandidate {
-            list.append(Change(id: "opener", kind: .opener, title: "Cold open", detail: project.useOpener ? "Opens on “\(opener.text)”" : "Opens as shot",
-                               tag: "Take", isOn: project.useOpener))
+        func saved(_ segments: [Segment]) -> String { "saves \(segments.reduce(0) { $0 + $1.duration }.seconds1)" }
+
+        let names: [(CutKind, String, String)] = [(.pause, "pause", "pauses"), (.filler, "filler", "fillers"), (.retake, "retake", "retakes"), (.aside, "aside", "asides")]
+        for (kind, one, many) in names {
+            let group = cut.filter { $0.kind == kind }
+            guard !group.isEmpty else { continue }
+            let detail = kind == .pause ? saved(group) : "\(quotes(group)) · \(saved(group))"
+            rows.append(OverviewRow(id: kind.rawValue, kind: kind, title: "\(group.count) \(group.count == 1 ? one : many) cut", detail: detail))
+        }
+        let manual = cut.filter { $0.kind == nil }
+        if !manual.isEmpty {
+            rows.append(OverviewRow(id: "manual", kind: nil, title: "\(manual.count) \(manual.count == 1 ? "line" : "lines") you cut",
+                                    detail: "\(quotes(manual)) · \(saved(manual))"))
+        }
+        if project.useOpener, let opener = project.openerCandidate {
+            rows.append(OverviewRow(id: "opener", kind: nil, title: "Opens with a later line", detail: "“\(opener.text)”"))
         }
         if project.order != project.originalOrder {
-            let names = project.orderedBeats.map(\.title).joined(separator: " → ")
-            list.append(Change(id: "order", kind: .order, title: "Beat order", detail: names, tag: "Story", isOn: true))
+            rows.append(OverviewRow(id: "order", kind: nil, title: "Beats reordered", detail: project.orderedBeats.map(\.title).joined(separator: " → ")))
         }
-        let paced = project.beats.filter { abs(project.rate($0.id) - 1) > 0.005 }
+        let paced = project.orderedBeats.filter { abs(project.rate($0.id) - 1) > 0.005 }
         if !paced.isEmpty {
-            let names = paced.map { "\($0.title) \(String(format: "%.2f×", project.rate($0.id)))" }.joined(separator: ", ")
-            list.append(Change(id: "pace", kind: .pace, title: "Beat speed", detail: names, tag: "Pacing", isOn: true))
+            rows.append(OverviewRow(id: "pace", kind: nil, title: "\(paced.count) \(paced.count == 1 ? "beat" : "beats") re-timed",
+                                    detail: paced.map { "\($0.title) \(String(format: "%.2f×", project.rate($0.id)))" }.joined(separator: ", ")))
         }
-        return list
+        return rows
     }
 
     // MARK: Captions

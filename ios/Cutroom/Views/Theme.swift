@@ -149,7 +149,9 @@ struct Thumb: View {
         (fill && image == nil ? Color(hex: 0x211A16, alpha: 0.1) : Theme.player)
             .overlay {
                 if let image {
-                    Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+                    // A filled image is larger than the frame. Clipping hides the overflow but touches still land on it,
+                    // so it would swallow taps meant for whatever sits around the thumbnail.
+                    Image(uiImage: image).resizable().aspectRatio(contentMode: fill ? .fill : .fit).allowsHitTesting(false)
                 } else if fill {
                     Image(systemName: "film").font(.system(size: 16)).foregroundStyle(Theme.ink3)
                 }

@@ -104,22 +104,12 @@ struct Project: Codable, Identifiable, Hashable {
     func rate(_ beatID: String) -> Double { pace[beatID] ?? 1 }
 }
 
-/// How the creator likes to cut. Saved across projects and updated from their corrections.
+/// How the creator likes to cut: which silences and which tangents go. Saved across projects and updated from what they
+/// keep and cut. Beat order and speed are set by hand in Story and Pacing and are not part of the style.
 struct Style: Codable, Hashable {
-    enum Pace: String, Codable, CaseIterable, Hashable {
-        case natural, brisk
-        var label: String { self == .natural ? "Natural" : "Brisk" }
-    }
-
     enum Pauses: String, Codable, CaseIterable, Hashable {
         case natural, tight, tightest
-        var label: String {
-            switch self {
-            case .natural: return "Natural"
-            case .tight: return "Tight"
-            case .tightest: return "Tightest"
-            }
-        }
+
         /// Silences at least this long are cut by default.
         var threshold: Double {
             switch self {
@@ -128,22 +118,18 @@ struct Style: Codable, Hashable {
             case .tightest: return 0.25
             }
         }
+        /// "0.5s"
+        var short: String { String(format: "%.2gs", threshold) }
+        var label: String { "Cut over \(short)" }
     }
 
     enum Asides: String, Codable, CaseIterable, Hashable {
         case trim, keep
-        var label: String { self == .trim ? "Trim" : "Keep" }
+        var label: String { self == .trim ? "Cut" : "Keep" }
     }
 
-    enum Order: String, Codable, CaseIterable, Hashable {
-        case asShot, yourWay
-        var label: String { self == .asShot ? "As shot" : "Your way" }
-    }
-
-    var pace: Pace = .natural
     var pauses: Pauses = .tight
     var asides: Asides = .trim
-    var order: Order = .asShot
 }
 
 extension Double {

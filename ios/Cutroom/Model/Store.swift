@@ -134,22 +134,22 @@ final class Store {
         switch segment.kind {
         case .aside:
             if decision == .keep, current.asides == .trim {
-                lesson = Lesson(key: "asides", title: "Asides: Keep", message: "Future asides will be suggested as keep.") { $0.asides = .keep }
+                lesson = Lesson(key: "asides", title: "Asides: keep", message: "Asides stay in from now on, here and in your next videos.") { $0.asides = .keep }
             } else if decision == .cut, current.asides == .keep {
-                lesson = Lesson(key: "asides", title: "Asides: Trim", message: "Future asides will be suggested as cut.") { $0.asides = .trim }
+                lesson = Lesson(key: "asides", title: "Asides: cut", message: "Asides are cut from now on, here and in your next videos.") { $0.asides = .trim }
             }
         case .pause:
             if decision == .cut, wasDefault == .keep, current.pauses != .tightest {
                 let next: Style.Pauses = segment.duration >= Style.Pauses.tight.threshold ? .tight : .tightest
-                lesson = Lesson(key: "pauses", title: "Pauses: \(next.label)",
-                                message: "Silences over \(String(format: "%.2g", next.threshold))s will be cut by default.") { $0.pauses = next }
+                lesson = Lesson(key: "pauses", title: "Pauses: cut over \(next.short)",
+                                message: "Shorter silences are cut too from now on, here and in your next videos.") { $0.pauses = next }
             } else if decision == .keep, wasDefault == .cut {
                 keptPauses += 1
                 if keptPauses >= 2, current.pauses != .natural {
                     keptPauses = 0
                     let next: Style.Pauses = current.pauses == .tightest ? .tight : .natural
-                    lesson = Lesson(key: "pauses", title: "Pauses: \(next.label)",
-                                    message: "Only silences over \(String(format: "%.2g", next.threshold))s will be cut by default.") { $0.pauses = next }
+                    lesson = Lesson(key: "pauses", title: "Pauses: cut over \(next.short)",
+                                    message: "Only longer silences are cut from now on, here and in your next videos.") { $0.pauses = next }
                 }
             }
         default:
@@ -184,17 +184,9 @@ final class Store {
         save()
     }
 
+    /// Changes which pauses and asides this project cuts by default. Choices already made by hand stay as they are.
     func setStyle(_ value: Style, in id: UUID) {
-        update(id) { project in
-            let previous = project.style ?? style
-            var proposed = project
-            proposed.pace = [:]
-            proposed.order = proposed.originalOrder
-            Analyzer.applyStyle(value, to: &proposed)
-            if previous.pace != value.pace { project.pace = proposed.pace }
-            if previous.order != value.order { project.order = proposed.order }
-            project.style = value
-        }
+        update(id) { $0.style = value }
     }
 
     /// Changes words/captions only; source times, cuts, ordering and rates remain intact.
@@ -228,32 +220,14 @@ final class Store {
 
     func move(beat beatID: String, to index: Int, in id: UUID) {
         guard let project = project(id), let from = project.order.firstIndex(of: beatID), from != index else { return }
-        var lesson: Lesson?
-        if index < from, style(for: id).order == .asShot {
-            lesson = Lesson(key: "order", title: "Order: Your way", message: "Payoff beats will be suggested earlier.") { $0.order = .yourWay }
-        }
-        apply(lesson, in: id) {
+        update(id) {
             $0.order.remove(at: from)
             $0.order.insert(beatID, at: min(max(0, index), $0.order.count))
         }
     }
 
-    /// Sets a beat's speed. Speeding up a second beat teaches the style to pace briskly.
     func setPace(_ rate: Double, beat beatID: String, in id: UUID) {
-        guard let project = project(id) else { return }
-        var paces = project.pace
-        paces[beatID] = abs(rate - 1) < 0.005 ? nil : rate
-        var lesson: Lesson?
-        if paces.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural {
-            lesson = Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }
-        }
-        apply(lesson, in: id) { $0.pace = paces }
-    }
-
-    /// Kept for callers that finish a pacing gesture; `setPace` already does the learning.
-    func paceEdited(in id: UUID) {
-        guard let project = project(id), project.pace.values.filter({ $0 > 1.04 }).count >= 2, style(for: id).pace == .natural else { return }
-        apply(Lesson(key: "pace", title: "Pace: Brisk", message: "Slow beats will be sped up by default.") { $0.pace = .brisk }, in: id) { _ in }
+        update(id) { $0.pace[beatID] = abs(rate - 1) < 0.005 ? nil : rate }
     }
 
     func show(_ title: String, _ message: String) {

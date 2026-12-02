@@ -43,10 +43,10 @@ struct RoomView: View {
                         .padding(.horizontal, 16)
                     }
 
-                    sectionTitle("Style").padding(.top, 26)
+                    sectionTitle("Default cuts").padding(.top, 26)
                     StyleRows(showStyle: $showStyle)
                         .padding(.horizontal, 16)
-                    Text("Updated from your keeps, cuts, reorders and pacing. Applied to each new cut.")
+                    Text("Used on each new video. They update when you keep or cut a pause or an aside.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.ink2)
                         .padding(.horizontal, 20)
@@ -228,17 +228,15 @@ struct RoomView: View {
     }
 }
 
-/// The four style settings as a tappable list.
+/// The two things cutroom cuts without being asked, as a tappable list.
 struct StyleRows: View {
     @Environment(Store.self) private var store
     @Binding var showStyle: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            row("hare.fill", Theme.accent, "Pace", store.style.pace.label, last: false)
             row("timer", CutKind.pause.color, "Pauses", store.style.pauses.label, last: false)
-            row("quote.bubble.fill", CutKind.aside.color, "Asides", store.style.asides.label, last: false)
-            row("arrow.up.arrow.down", Theme.kept, "Order", store.style.order.label, last: true)
+            row("quote.bubble.fill", CutKind.aside.color, "Asides", store.style.asides.label, last: true)
         }
         .card(radius: 14)
     }
@@ -268,7 +266,7 @@ struct StyleRows: View {
     }
 }
 
-/// Edit the saved style directly.
+/// Choose which pauses and asides are cut by default: for new videos from the Room, or for one video from its editor.
 struct StyleSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -285,47 +283,31 @@ struct StyleSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Pace", selection: settings.pace) {
-                        ForEach(Style.Pace.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                } footer: {
-                    Text(projectID == nil
-                         ? (settings.wrappedValue.pace == .brisk ? "On a new cut, beats spoken slower than your usual pace are sped up, to at most 1.25×." : "New cuts play every beat at the speed it was recorded.")
-                         : "Brisk speeds up the beats spoken slower than the rest, to at most 1.25×. Natural plays every beat as recorded. Switching replaces speeds you set in Pacing.")
-                }
-                Section {
                     Picker("Pauses", selection: settings.pauses) {
-                        ForEach(Style.Pauses.allCases, id: \.self) { Text($0.label).tag($0) }
+                        ForEach(Style.Pauses.allCases, id: \.self) { Text($0.short).tag($0) }
                     }
+                } header: {
+                    Text("Cut pauses longer than")
                 } footer: {
-                    Text("Silences of \(String(format: "%.2g", settings.wrappedValue.pauses.threshold))s or longer are cut unless you keep them.")
+                    Text("A pause you keep or cut by hand stays that way.")
                 }
                 Section {
                     Picker("Asides", selection: settings.asides) {
                         ForEach(Style.Asides.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
+                } header: {
+                    Text("Asides")
                 } footer: {
-                    Text(settings.wrappedValue.asides == .keep ? "Tangents are suggested as keep." : "Tangents are suggested as cut.")
-                }
-                Section {
-                    Picker("Order", selection: settings.order) {
-                        ForEach(Style.Order.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                } footer: {
-                    Text(projectID == nil
-                         ? (settings.wrappedValue.order == .yourWay ? "On a new cut, the beat with the strongest line is moved to second." : "New cuts keep the order you recorded.")
-                         : "Your way moves the beat with the strongest line to second. As shot restores the recorded order. Switching replaces an order you set in Story.")
+                    Text("An aside is a line that leaves the main point, like “by the way…”.")
                 }
             }
             .pickerStyle(.segmented)
-            .navigationTitle(projectID == nil ? "Style for new cuts" : "This cut’s style")
+            .navigationTitle(projectID == nil ? "Default cuts" : "Cuts in this video")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .onChange(of: store.style) { _, _ in store.save() }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium])
     }
 }
-

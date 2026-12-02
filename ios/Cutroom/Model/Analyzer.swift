@@ -378,8 +378,8 @@ enum Analyzer {
         let asides = suggestions.filter { $0.kind == .aside }
         if !asides.isEmpty {
             applied.append(style.asides == .keep
-                ? AppliedStyle(title: "Asides kept", detail: "\(asides.count) suggested as keep, not cut")
-                : AppliedStyle(title: "Asides trimmed", detail: "\(asides.count) suggested as cut"))
+                ? AppliedStyle(title: "Asides kept", detail: "\(asides.count) left in")
+                : AppliedStyle(title: "Asides cut", detail: "\(asides.count) found"))
         }
         let pauses = suggestions.filter { $0.kind == .pause && $0.duration >= style.pauses.threshold - 0.001 }
         if !pauses.isEmpty {
@@ -387,40 +387,6 @@ enum Analyzer {
                                         detail: "\(pauses.count) found, \(pauses.reduce(0) { $0 + $1.duration }.seconds1) saved"))
         }
 
-        if style.pace == .brisk {
-            let rates = speechRates(in: project)
-            let sorted = rates.values.sorted()
-            if sorted.count >= 3 {
-                let median = sorted[sorted.count / 2]
-                var count = 0
-                for (id, rate) in rates where rate > 0 && rate < median * 0.9 {
-                    project.pace[id] = min(1.25, (median / rate * 20).rounded() / 20)
-                    count += 1
-                }
-                if count > 0 { applied.append(AppliedStyle(title: "Slow beats sped up", detail: "\(count) brought up to your usual pace")) }
-            }
-        }
-
-        if style.order == .yourWay, project.beats.count >= 4, let opener = project.openerCandidate,
-           let payoff = project.beats.first(where: { $0.start <= opener.start && $0.end >= opener.end - 0.01 }),
-           let index = project.order.firstIndex(of: payoff.id), index >= 2 {
-            project.order.remove(at: index)
-            project.order.insert(payoff.id, at: 1)
-            applied.append(AppliedStyle(title: "Payoff beat placed earlier", detail: "\(payoff.title) moved to second"))
-        }
         project.applied = applied
     }
-
-    /// Words per second of speech in each beat.
-    static func speechRates(in project: Project) -> [String: Double] {
-        var rates: [String: Double] = [:]
-        for beat in project.beats {
-            let speech = beat.segments.filter { $0.kind != .pause && !$0.text.isEmpty }
-            let seconds = speech.reduce(0) { $0 + $1.duration }
-            let words = speech.reduce(0) { $0 + $1.text.split(separator: " ").count }
-            if seconds > 1, words > 2 { rates[beat.id] = Double(words) / seconds }
-        }
-        return rates
-    }
 }
-

@@ -29,25 +29,24 @@ To try it without a phone, pick an iPhone simulator and press Run. Everything wo
 
 | Screen | What works |
 | --- | --- |
-| Room | Projects, the saved style, New cut (Photos, Files, or the built-in sample). Long-press a project to rename, reset or delete it. |
+| Room | Projects, the default cuts, New cut (Photos, Files, or the built-in sample). Long-press a project to rename, reset or delete it. |
 | Import | Copies the video into the app, measures silences, transcribes with word timings, splits it into beats, flags suggested cuts, applies the saved style. |
-| Edit | The transcript, with cuts colored by reason. Tap a cut to see why and keep or cut it. Tap a line to play from it. Press and hold any line to cut it yourself. |
-| Review | One suggestion per card. Swipe left to cut, right to keep, or use the buttons. "Hear it" plays that moment of the original. In long videos, short pauses the style would keep anyway are held back until you ask for them. |
-| Story | Hold and drag beats to reorder. Takes: open as shot, or on a line lifted from later in the video (it then plays once, not twice). |
+| Edit | The one place to keep or cut, with two views of the same suggestions. **Transcript**: cuts colored by reason; tap a cut to see why and keep it or cut it, tap a line to play from it, press and hold any line to cut it or fix its text. **One by one**: the same suggestions as cards; swipe left to cut, right to keep. A choice made in either view shows in the other, and the app remembers which view you used last. |
+| Story | Hold and drag beats to reorder. One switch, "Start the video with this line", opens on a strong line from later in the video; the line then plays once, at the start. |
 | Pacing | Drag a beat's handle to change its speed (0.75× to 1.5×, pitch corrected). The timeline shows each beat's new length. |
-| Compare | Original and edit side by side, and every change with a switch to undo it. |
+| Compare | Original and edit side by side, how much shorter the edit is, and a "What changed" list grouped by kind (pauses, fillers, retakes, asides, your own cuts, the opening line, beat order, speed). It is read-only: nothing to decide here. |
 | Export | Renders a real MP4 of the edit, with optional burned-in captions. Save to Photos or share. |
 
 Undo is the arrow next to Export. Projects and the style are saved on the phone.
 
-### The style
+### Default cuts
 
-Four settings, shown as chips above the editor. Corrections change them, and each new import starts from them:
+Two settings, shown as chips above the editor. Each new import starts from them, and a keep or cut that goes against one updates it, for the video being edited and for the next ones:
 
-- **Asides**: keep an aside and future asides are suggested as keep; cut one and they go back to cut.
-- **Pauses**: cut a pause shorter than the current threshold and the threshold tightens (0.8s → 0.5s → 0.25s). Keep two that would have been cut and it loosens.
-- **Order**: move a beat earlier and new projects put the beat with the strongest line second.
-- **Pace**: speed up two or more beats and new projects speed up beats spoken slower than the rest.
+- **Pauses**: silences longer than 0.8s, 0.5s or 0.25s are cut. Cut a shorter one by hand and the limit drops; keep two that would have been cut and it rises.
+- **Asides**: cut or keep. Keep an aside and asides stay in; cut one and they go back to being cut.
+
+Beat order and speed are not settings. They are set by hand in Story and Pacing.
 
 ## How it works
 
@@ -69,18 +68,18 @@ cd ios
 xcodebuild test -project Cutroom.xcodeproj -scheme Cutroom -destination 'platform=iOS Simulator,name=iPhone 17e' CODE_SIGNING_ALLOWED=NO
 ```
 
-33 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
+35 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
 
 **Unit tests (`CutroomTests`)**
 
-- **Edit model**: default cuts, keep and cut, style defaults against explicit choices, the cold open playing its line once, reorder keeping cuts attached to their beat, per-beat speed, time mapping, the changes list, caption timing.
+- **Edit model**: default cuts, keep and cut, style defaults against explicit choices, the cold open playing its line once, reorder keeping cuts attached to their beat, per-beat speed, time mapping, the "What changed" overview, caption timing.
 - **Analysis**: each kind of cut found in a scripted transcript, ordinary "like" left alone, a restart the recognizer writes as "1st", the closing line never treated as an aside, measured silence overriding word timings, beat splitting, cold-open choice, messy and missing transcripts, titles, style applied to a new project, corrections updating the style, save and reload.
 - **Media, on the bundled video**: composition length matches the model, silence detection, and a real export checked for length, audio, orientation and a burned-in caption.
 
 **UI tests (`CutroomUITests`)** drive the real app in the simulator:
 
-- `testSampleWalkthrough`: open the sample, play, open a cut and undo, swipe and tap through Review, drag a beat to reorder, pick Take 2, drag pacing handles, toggle a change in Compare, export, save to Photos, return to the Room, relaunch and find the edit still there.
-- `testEdgesOfTheApp`: edit the style directly, rename, press and hold a line to cut it, switch every change on from Compare, switch tabs quickly during playback, delete with confirmation, bring the sample back.
+- `testSampleWalkthrough`: open the sample, play, cut a short pause and see the Pauses chip follow it, undo, switch to One by one, decide two cards, switch back and find those choices in the transcript, drag a beat to reorder, switch the opening line on, drag pacing handles, read the Compare summary and the What changed list, export, save to Photos, return to the Room, relaunch and find the edit still there.
+- `testEdgesOfTheApp`: change the default cuts, rename, press and hold a line to cut it, correct a line's text, change one video's cuts from its chip, switch tabs quickly during playback, delete with confirmation, bring the sample back.
 - `testImportedVideos`: imports each video you name, opens it, plays, visits every tab and exports. Skipped unless you pass videos:
 
 ```
@@ -98,7 +97,7 @@ Add `TEST_RUNNER_CUTROOM_SHOTS=/some/folder` to save a screenshot of every step.
 | Jean's 33s coding reel, speech over music | Real speech, few silences | 4 beats, 1 pause, a cold-open line |
 | 16s iPhone clip, 4K 60fps HEVC with a second audio track | Camera-roll format | 1 beat, plays and exports |
 | 18s screen recording with no audio track | No sound | Imports with a clear message, plays and exports |
-| 3 min 5s narrated screen recording, real speech | Length | 10 beats, 77 suggestions (32 shown in Review, 45 short pauses held back), exports at 2:41 |
+| 3 min 5s narrated screen recording, real speech | Length | 10 beats, 77 suggestions, 32 of them cut by default, exports at 2:41 |
 
 The transcripts for these came from the same speech API run on a Mac (see the next section). To check that cuts land where they should, the edited audio of three of them was transcribed again and compared with the text that was meant to survive: 2% to 9% of words differed, most of that the recognizer hearing a word differently the second time.
 
@@ -161,3 +160,18 @@ Added tests: a correction teaching its own project and not another; the whole im
 Still not verified: anything on a physical iPhone, including on-device speech recognition. The first import on a phone may also need a one-time download of the speech model.
 
 AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, reviewed the merged branch, made these changes and ran the tests locally in the iOS Simulator.
+
+## Third follow-up: one way to do each thing
+
+After using the app on a phone, the team found it offered the same action in several places and asked more questions than it needed to. This pass removes the duplicates. Nothing about the edit model, playback or export changed.
+
+- **Swipe review is a view of Edit, not its own tab.** Review used to be a separate tab that did what the transcript does. It is now a switch at the top of Edit, "Transcript | One by one". Both show the same suggested cuts; the cards suit someone who would rather decide one cut at a time than read the whole transcript. The editor has four tabs: Edit, Story, Pacing, Compare.
+- **The opening is one switch.** The branching diagram with "As shot" and "Cold open" became a card showing the line and a switch, "Start the video with this line".
+- **Compare lists what changed, read-only.** The old Changes list had a checkbox on every row, which made it a third place to keep or cut. It is now a short overview grouped by kind, such as "2 pauses cut · saves 1.1s" and "Beats reordered", under a line saying how much shorter the edit is.
+- **Two default-cut settings instead of four.** Pace and Order are no longer settings and nothing is reordered or sped up automatically on import, since Story and Pacing do those by hand. The remaining two are named for what they do: "Pauses: cut over 0.5s" and "Asides: cut".
+- Shorter instructions on the transcript and pacing screens. Undo now also clears the green mark on a setting it reverts.
+- **Fixed: thumbnails swallowed taps around them.** A video frame that fills its box is larger than the box and only cropped visually, so touches still landed on the hidden part. On the card view this blocked the switch back to Transcript. Thumbnails no longer take touches.
+
+Saves made before this change still open. Tests were updated to match: 35 unit tests and the UI walkthroughs pass on the iPhone 17e simulator, and the six-video import run passes.
+
+AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, made these changes from the team's feedback and ran the tests.
