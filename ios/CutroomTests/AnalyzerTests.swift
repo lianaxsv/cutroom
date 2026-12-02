@@ -64,6 +64,8 @@ final class AnalyzerTests: XCTestCase {
         let (w, _) = words("Okay, so, um, today I want to show you how I plan my week.")
         XCTAssertEqual(ImportModel.title(from: w, fallback: nil), "Today I want to show you")
         XCTAssertEqual(ImportModel.title(from: [], fallback: "IMG_0429.MOV"), "IMG_0429")
+        let (hanging, _) = words("Let's break down the science of autumn leaves.")
+        XCTAssertEqual(ImportModel.title(from: hanging, fallback: nil), "Let's break down the science")
     }
 
     func testLongSentencesSplitAtCommas() {

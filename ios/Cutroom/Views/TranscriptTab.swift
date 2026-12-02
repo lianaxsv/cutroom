@@ -9,11 +9,13 @@ struct TranscriptTab: View {
 
     @State private var selected: String?
 
+    private var cutCount: Int { EditEngine.cutCount(in: project, style: store.style) }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 TabHeader(title: "Transcript",
-                          trailing: "\(EditEngine.cutCount(in: project, style: store.style)) cuts · \(EditEngine.duration(of: clips).clock)")
+                          trailing: "\(cutCount) \(cutCount == 1 ? "cut" : "cuts") · \(EditEngine.duration(of: clips).clock)")
                 legend.padding(.top, 8)
                 Text("Crossed-out parts are cut. Tap one to keep it. Hold any line to cut it or fix its text.")
                     .accessibilityIdentifier("transcriptHint")
@@ -210,7 +212,8 @@ private struct TokenView: View {
     private var background: Color {
         switch look {
         case .plain, .moved, .opener: return .clear
-        case .playing: return Theme.accent.opacity(0.13)
+        // Neutral on purpose: a red tint here read as the Retake color.
+        case .playing: return Color(hex: 0x211A16, alpha: 0.09)
         case .cut(let kind): return kind.soft
         case .kept: return Theme.keptSoft
         case .manualCut: return Color(hex: 0x211A16, alpha: 0.05)
