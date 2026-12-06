@@ -7,8 +7,11 @@ actor Thumbnails {
     private var cache: [String: UIImage] = [:]
     private var generators: [URL: AVAssetImageGenerator] = [:]
 
-    func image(for url: URL, at time: Double, maxSide: CGFloat = 480) async -> UIImage? {
-        let key = "\(url.lastPathComponent)@\(Int((time * 10).rounded()))"
+    /// `turn` is a rotation to show the frame through. A take is stored in the main video's pixel layout, so its frames
+    /// need the main video's rotation to be upright.
+    func image(for url: URL, at time: Double, maxSide: CGFloat = 480, turn: CGAffineTransform = .identity) async -> UIImage? {
+        let orientation = Self.orientation(for: turn)
+        let key = "\(url.lastPathComponent)@\(Int((time * 10).rounded()))/\(orientation.rawValue)"
         if let hit = cache[key] { return hit }
         let generator: AVAssetImageGenerator
         if let existing = generators[url] {
@@ -23,8 +26,19 @@ actor Thumbnails {
             generators[url] = generator
         }
         guard let cg = try? await generator.image(at: CMTime(seconds: max(0, time), preferredTimescale: 600)).image else { return nil }
-        let image = UIImage(cgImage: cg)
+        let image = UIImage(cgImage: cg, scale: 1, orientation: orientation)
         cache[key] = image
         return image
+    }
+
+    /// The quarter turn a video track's transform stands for.
+    static func orientation(for transform: CGAffineTransform) -> UIImage.Orientation {
+        let degrees = (atan2(transform.b, transform.a) * 180 / .pi).rounded()
+        switch degrees {
+        case 90: return .right
+        case -90: return .left
+        case 180, -180: return .down
+        default: return .up
+        }
     }
 }

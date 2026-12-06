@@ -46,6 +46,16 @@ final class Store {
             for index in projects.indices where projects[index].style == nil { projects[index].style = style }
             saveNow()
         }
+        if fileURL == Store.documents.appendingPathComponent("cutroom.json") { removeUnusedTakeFiles() }
+    }
+
+    /// A take taken back with Undo, or deleted, leaves its file behind so Undo can restore it. Those are cleared at launch.
+    private func removeUnusedTakeFiles() {
+        let used = Set(projects.flatMap(\.allTakes).map(\.file))
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: Store.mediaFolder.path)) ?? []
+        for name in files where name.hasPrefix("take-") && !used.contains(name) {
+            try? FileManager.default.removeItem(at: Store.mediaFolder.appendingPathComponent(name))
+        }
     }
 
     /// Adds the built-in project the first time the app runs.
@@ -95,6 +105,9 @@ final class Store {
         guard let project = project(id) else { return }
         if case .file(let name) = project.media {
             try? FileManager.default.removeItem(at: Store.mediaFolder.appendingPathComponent(name))
+        }
+        for take in project.allTakes {
+            try? FileManager.default.removeItem(at: Store.mediaFolder.appendingPathComponent(take.file))
         }
         projects.removeAll { $0.id == id }
         save()
@@ -223,6 +236,44 @@ final class Store {
         update(id) {
             $0.order.remove(at: from)
             $0.order.insert(beatID, at: min(max(0, index), $0.order.count))
+        }
+    }
+
+    // MARK: Takes
+
+    /// Adds another recording of a beat and puts it in the edit, as one step so Undo takes both back.
+    func addTake(_ take: Take, to beatID: String, in id: UUID) {
+        update(id) { project in
+            var takes = project.takes ?? [:]
+            takes[beatID, default: []].append(take)
+            project.takes = takes
+            var active = project.activeTake ?? [:]
+            active[beatID] = take.id
+            project.activeTake = active
+        }
+    }
+
+    /// Chooses which recording a beat plays. nil is the beat's original footage.
+    func useTake(_ takeID: String?, for beatID: String, in id: UUID) {
+        guard let project = project(id), project.activeTake?[beatID] != takeID else { return }
+        update(id) { project in
+            var active = project.activeTake ?? [:]
+            active[beatID] = takeID
+            project.activeTake = active.isEmpty ? nil : active
+        }
+    }
+
+    /// Removes a take from the beat. If it was the one in use, the beat goes back to its original footage.
+    func deleteTake(_ takeID: String, from beatID: String, in id: UUID) {
+        update(id) { project in
+            var takes = project.takes ?? [:]
+            takes[beatID]?.removeAll { $0.id == takeID }
+            if takes[beatID]?.isEmpty == true { takes[beatID] = nil }
+            project.takes = takes.isEmpty ? nil : takes
+            if project.activeTake?[beatID] == takeID {
+                project.activeTake?[beatID] = nil
+                if project.activeTake?.isEmpty == true { project.activeTake = nil }
+            }
         }
     }
 

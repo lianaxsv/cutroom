@@ -21,15 +21,21 @@ enum EditorTab: String, CaseIterable, Identifiable {
 @Observable
 final class EditorModel {
     var media: LoadedMedia?
+    /// The loaded video of each alternate take, by take id. Kept for the session so Undo can bring a take back.
+    var takeMedia: [String: LoadedMedia] = [:]
     var loadError: String?
     let player = PlayerModel()
     let original = PlayerModel()
+    /// Brings in another take of a beat. Lives here so it keeps going while the creator looks at another tab.
+    let takeImporter = TakeImporter()
     /// The transcript line under the playhead. "opener" while the cold open plays.
     var currentSegment: String?
     var undoStack: [Project] = []
     @ObservationIgnored var isUndoing = false
     /// Set before an edit that should play from the top, such as switching the opening take.
     @ObservationIgnored var restartOnNextLoad = false
+    /// Set before an edit that should play from a beat's start, such as switching that beat to another take.
+    @ObservationIgnored var playBeatOnNextLoad: String?
     @ObservationIgnored private var loadedURL: URL?
     @ObservationIgnored private var project: Project?
 
@@ -52,13 +58,25 @@ final class EditorModel {
         }
     }
 
+    /// Loads the takes of a project that are not loaded yet. A take whose file is gone is left out.
+    func loadTakes(of project: Project) async {
+        for take in project.allTakes where takeMedia[take.id] == nil {
+            if let loaded = try? await Composer.load(Store.mediaFolder.appendingPathComponent(take.file)) { takeMedia[take.id] = loaded }
+        }
+    }
+
     func apply(_ clips: [Clip], project: Project) {
         self.project = project
         guard let media else { return }
-        player.load(media, clips: clips)
+        player.load(media, takes: takeMedia, clips: clips)
         if restartOnNextLoad {
             restartOnNextLoad = false
             player.seek(to: 0)
+        }
+        if let beat = playBeatOnNextLoad {
+            playBeatOnNextLoad = nil
+            player.seek(toBeat: beat)
+            player.play()
         }
         if !original.isReady { original.load(media, clips: EditEngine.originalClips(for: project), keepPosition: false) }
         updateCurrent(project: project)
@@ -70,6 +88,8 @@ final class EditorModel {
         var found: String?
         if clip.isOpener {
             found = "opener"
+        } else if clip.take != nil {
+            found = "take-" + clip.beatID
         } else if let beat = project.beat(clip.beatID) {
             found = beat.segments.first { hit.time >= $0.start - 0.001 && hit.time < $0.end }?.id
         }
@@ -161,6 +181,7 @@ struct EditorView: View {
         .sheet(isPresented: $showStyle) { StyleSheet(projectID: projectID) }
         .task {
             await editor.load(store.mediaURL(for: project))
+            await editor.loadTakes(of: project)
             editor.apply(clips, project: project)
         }
         .onChange(of: clips) { _, new in editor.apply(new, project: project) }
@@ -343,7 +364,7 @@ struct TabHeader: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(.display(22, .semibold)).foregroundStyle(Theme.ink)
             Spacer()
-            Text(trailing).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.ink2)
+            Text(trailing).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.ink2).lineLimit(1)
         }
     }
 }

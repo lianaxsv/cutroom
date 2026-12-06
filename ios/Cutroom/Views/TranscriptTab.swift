@@ -75,13 +75,18 @@ private struct BeatBlock: View {
     var editor: EditorModel
     @Binding var selected: String?
 
-    private var hasOpener: Bool { index == 0 && project.useOpener && project.openerCandidate != nil }
+    private var hasOpener: Bool { index == 0 && EditEngine.opener(in: project) != nil }
+    private var take: Take? { project.take(inUseFor: beat.id) }
+    private var takeLabel: String {
+        guard let take, let position = project.takes(for: beat.id).firstIndex(where: { $0.id == take.id }) else { return "" }
+        return "Take \(position + 2)"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(String(format: "%02d", index + 1)).foregroundStyle(Theme.ink3)
-                Text(beat.title.uppercased() + (hasOpener ? " · COLD OPEN" : "")).foregroundStyle(Theme.ink2)
+                Text(beat.title.uppercased() + (hasOpener ? " · COLD OPEN" : "") + (take == nil ? "" : " · \(takeLabel.uppercased())")).foregroundStyle(Theme.ink2)
                 Spacer()
                 Text(duration.seconds1).foregroundStyle(Theme.ink3).monospacedDigit()
             }
@@ -95,8 +100,17 @@ private struct BeatBlock: View {
                             .onTapGesture { editor.player.seek(to: 0); editor.player.play() }
                     }
                 }
-                ForEach(beat.segments) { segment in
-                    SegmentTokens(project: project, segment: segment, editor: editor, selected: $selected)
+                if let take {
+                    // The beat plays another recording, so its own lines and cuts are not in the edit.
+                    let playing = editor.currentSegment == "take-" + beat.id
+                    ForEach(tokens(id: "take-" + beat.id, text: take.text.isEmpty ? "No transcript · \(take.duration.seconds1)" : take.text)) { token in
+                        TokenView(token: token, look: playing ? .playing : .plain)
+                            .onTapGesture { editor.player.seek(toBeat: beat.id); editor.player.play() }
+                    }
+                } else {
+                    ForEach(beat.segments) { segment in
+                        SegmentTokens(project: project, segment: segment, editor: editor, selected: $selected)
+                    }
                 }
             }
         }

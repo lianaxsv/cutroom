@@ -32,7 +32,7 @@ To try it without a phone, pick an iPhone simulator and press Run. Everything wo
 | Room | Projects in two lists, In progress and Exported, the default cuts, and New cut (Photos, Files, or the built-in sample). Long-press a project to rename, reset or delete it. |
 | Import | Copies the video into the app, measures silences, transcribes with word timings, splits it into beats, flags suggested cuts, applies the saved style. |
 | Edit | The one place to keep or cut, with two views of the same suggestions. **Transcript**: cuts colored by reason; tap a cut to see why and keep it or cut it, tap a line to play from it, press and hold any line to cut it or fix its text. **One by one**: the same suggestions as cards; swipe left to cut, right to keep. A choice made in either view shows in the other, and the app remembers which view you used last. |
-| Story | Hold and drag beats to reorder. One switch, "Start the video with this line", opens on a strong line from later in the video; the line then plays once, at the start. |
+| Story | Hold and drag beats to reorder. Tap a beat to list its takes: record that part again with the camera or choose another video of it, then pick which recording plays. The original is always one of the choices. One switch, "Start the video with this line", opens on a strong line from later in the video; the line then plays once, at the start. |
 | Pacing | Drag a beat's handle to change its speed (0.75× to 1.5×, pitch corrected). The timeline shows each beat's new length. |
 | Compare | Original and edit side by side, how much shorter the edit is, and a "What changed" list grouped by kind (pauses, fillers, retakes, asides, your own cuts, the opening line, beat order, speed). It is read-only: nothing to decide here. |
 | Export | Renders a real MP4 of the edit, with optional burned-in captions (off until switched on). Save to Photos or share. |
@@ -68,7 +68,7 @@ cd ios
 xcodebuild test -project Cutroom.xcodeproj -scheme Cutroom -destination 'platform=iOS Simulator,name=iPhone 17e' CODE_SIGNING_ALLOWED=NO
 ```
 
-36 unit tests and 3 UI tests. All pass on the iPhone 17e and iPhone 17 Pro simulators (iOS 26.5).
+47 unit tests and 3 UI tests. All pass on the iPhone 17e simulator (iOS 26.5). The 36 unit tests written before alternate takes also passed on the iPhone 17 Pro simulator.
 
 **Unit tests (`CutroomTests`)**
 
@@ -190,3 +190,23 @@ Four of the creator's finished reels (48 to 79 seconds, 720×1280) were picked t
 Still not verified: import, speech recognition and export on a physical iPhone. Recognition makes mistakes on technical words ("biotech", "BRCA2"); a title can be renamed from the Room and a line corrected with Edit text.
 
 AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, ran the walkthrough, found and fixed the export failure, and made the other changes.
+
+## Fifth follow-up: alternate takes
+
+Story now lets a creator replace one beat with another recording of it. Tap a beat, then "Record a take" (the system camera) or "Choose a video" (Photos). The new take goes straight into the edit and the beat plays from its start, so it is heard in place. The Takes list shows the original and every take with its length and words; tapping one puts it in the edit, and the trash button removes a take. Undo takes back adding, switching and deleting.
+
+How it works:
+
+- **The footage is still never changed.** A take is a separate file in the app's Documents/Media folder. A project stores its takes per beat and which one is in use; a beat with none in use plays its original footage, with its cuts as before.
+- **A take is fitted to the main video once, when it is added.** Phones store portrait video on its side with a rotation, and a take may be a different size or shape from the main video. The take is re-encoded to the main video's frame: turned upright, scaled to fill, cropped evenly if the shape differs. After that it sits on the same track as the main video, so preview and export need no special handling.
+- **Silence at the ends is left out.** The stretch before the first sound and after the last is trimmed, with a little room kept so no word is clipped.
+- **A take is transcribed like any import.** Its words show in the transcript in place of the beat's own lines and are used for captions, spread across the take by length because a take has no cut suggestions of its own.
+- **What a replaced beat no longer contributes.** Its own cuts are not counted or offered for review while a take is in use, and come back if the original is chosen again. The beat keeps its place in the order and its speed in Pacing. A cold open lifted from that beat is switched off while the take plays, because the line would be said twice.
+
+Compare lists "1 beat uses another take" and the export summary says "1 new take". Saves made before this change still open.
+
+Tests: 11 new unit tests cover the edit model, saving and loading, Undo-relevant store changes, the trim, the frame-fitting math, the playhead when a take is switched, and a real take (the sample turned on its side) being fitted, composed and exported. 47 unit tests and the UI walkthroughs pass on the iPhone 17e simulator. By hand in the simulator: a take was added from Photos, switched with the original, deleted, restored with Undo, kept across a relaunch, and exported; frames of the exported file show the original, then the take, then the original.
+
+Not verified: recording a take with the camera. The Simulator has no camera that records video, so "Record a take" is hidden there and that path has only been compiled, not run. Fitting a take recorded on a phone is covered by the rotation tests but has not been run with a real camera file. As before, nothing has been verified on a physical iPhone beyond install and launch.
+
+AI assistance for this follow-up: Claude (Anthropic), running as Claude Code, designed and wrote alternate takes and its tests from the team's request, and ran the tests and the Simulator check.

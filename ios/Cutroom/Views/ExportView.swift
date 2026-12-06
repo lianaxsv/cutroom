@@ -8,6 +8,7 @@ struct ExportView: View {
 
     @State private var player = PlayerModel()
     @State private var media: LoadedMedia?
+    @State private var takes: [String: LoadedMedia] = [:]
     @State private var progress: Double?
     @State private var exported: URL?
     @State private var failure: String?
@@ -118,10 +119,13 @@ struct ExportView: View {
         .task {
             guard media == nil, let url = store.mediaURL(for: project) else { return }
             media = try? await Composer.load(url)
-            if let media { player.load(media, clips: clips, keepPosition: false) }
+            for take in project.allTakes {
+                if let loaded = try? await Composer.load(Store.mediaFolder.appendingPathComponent(take.file)) { takes[take.id] = loaded }
+            }
+            if let media { player.load(media, takes: takes, clips: clips, keepPosition: false) }
         }
         .onChange(of: clips) { _, new in
-            if let media { player.load(media, clips: new) }
+            if let media { player.load(media, takes: takes, clips: new) }
             exported = nil
         }
         .onDisappear { player.detach(); task?.cancel() }
@@ -188,7 +192,7 @@ struct ExportView: View {
         progress = 0
         task = Task {
             do {
-                let url = try await Exporter.export(media, clips: clips, captions: cues, title: project.title) { value in
+                let url = try await Exporter.export(media, takes: takes, clips: clips, captions: cues, title: project.title) { value in
                     if progress != nil { progress = value }
                 }
                 exported = url
@@ -219,7 +223,9 @@ struct ExportView: View {
         var parts: [String] = []
         let cuts = EditEngine.cutCount(in: project, style: store.style)
         if cuts > 0 { parts.append("\(cuts) \(cuts == 1 ? "cut" : "cuts")") }
-        if project.useOpener { parts.append("cold open") }
+        if EditEngine.opener(in: project) != nil { parts.append("cold open") }
+        let retaken = project.order.filter { project.take(inUseFor: $0) != nil }.count
+        if retaken > 0 { parts.append("\(retaken) new \(retaken == 1 ? "take" : "takes")") }
         if project.order != project.originalOrder { parts.append("reordered") }
         let paced = project.pace.values.filter { abs($0 - 1) > 0.005 }.count
         if paced > 0 { parts.append("\(paced) \(paced == 1 ? "beat" : "beats") re-timed") }

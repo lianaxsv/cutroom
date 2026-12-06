@@ -226,4 +226,106 @@ final class MediaTests: XCTestCase {
         XCTAssertTrue(out.isPortrait)
         XCTAssertEqual(out.displaySize.width, 540, accuracy: 2)
     }
+
+    /// Another recording of a beat, brought in, played in the beat's place and exported. The take here is the sample
+    /// turned on its side, so it also has to be turned upright and cropped to the main video's frame.
+    func testATakeIsFittedPlayedAndExported() async throws {
+        let media = try await sample()
+        let sideways = FileManager.default.temporaryDirectory.appendingPathComponent("sideways-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: sideways) }
+        try await writeTurned(media, from: 12, to: 20, at: sideways)
+        let turned = try await Composer.load(sideways)
+        XCTAssertFalse(turned.isPortrait, "the test recording is landscape")
+
+        let (take, loaded) = try await TakeImporter.make(source: sideways, main: media)
+        let file = Store.mediaFolder.appendingPathComponent(take.file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sideways.path), "the recording it was given is left alone")
+        XCTAssertEqual(loaded.displaySize.width, media.displaySize.width, accuracy: 1)
+        XCTAssertEqual(loaded.displaySize.height, media.displaySize.height, accuracy: 1)
+        XCTAssertTrue(loaded.transform.isIdentity)
+        XCTAssertNotNil(loaded.audioTrack)
+        XCTAssertEqual(loaded.duration, 8, accuracy: 0.2)
+        XCTAssertGreaterThanOrEqual(take.start, 0)
+        XCTAssertLessThanOrEqual(take.end, loaded.duration + 0.001)
+        XCTAssertGreaterThan(take.duration, 4)
+
+        var project = Fixture.project()
+        project.takes = ["block": [take]]
+        project.activeTake = ["block": take.id]
+        project.pace["block"] = 1.25
+        let clips = EditEngine.clips(for: project, style: Style())
+        XCTAssertThrowsError(try Composer.compose(media, clips: clips), "a take that is not loaded is reported, not skipped")
+        let composition = try Composer.compose(media, takes: [take.id: loaded], clips: clips)
+        let length = try await composition.load(.duration).seconds
+        XCTAssertEqual(length, EditEngine.duration(of: clips), accuracy: 0.1)
+
+        let url = try await Exporter.export(media, takes: [take.id: loaded], clips: clips,
+                                            captions: EditEngine.captionCues(for: project, style: Style()), title: "Take") { _ in }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let out = try await Composer.load(url)
+        XCTAssertEqual(out.duration, EditEngine.duration(of: clips), accuracy: 0.25)
+        XCTAssertNotNil(out.audioTrack)
+        XCTAssertTrue(out.isPortrait)
+
+        if let folder = ProcessInfo.processInfo.environment["CUTROOM_SHOTS"] {
+            let at = EditEngine.editStart(ofBeat: "block", in: clips)! + 1
+            for (name, asset, time) in [("take-source", turned.asset as AVAsset, 1.0), ("take-fitted", loaded.asset, 1.0), ("take-in-export", out.asset, at)] {
+                let generator = AVAssetImageGenerator(asset: asset)
+                generator.appliesPreferredTrackTransform = true
+                let image = try await generator.image(at: CMTime(seconds: time, preferredTimescale: 600)).image
+                try UIImage(cgImage: image).pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
+            }
+        }
+    }
+
+    @MainActor
+    func testPlayerStaysInATakeWhenTheEditChanges() async throws {
+        let media = try await sample()
+        let take = Take(id: "t2", file: "", start: 30, end: 36, text: "")
+        var project = Fixture.project()
+        project.takes = ["block": [take]]
+        project.activeTake = ["block": take.id]
+        let model = PlayerModel()
+        defer { model.detach() }
+        let clips = EditEngine.clips(for: project, style: Style())
+        model.load(media, takes: [take.id: media], clips: clips)
+        XCTAssertTrue(model.isReady)
+        let start = EditEngine.editStart(ofBeat: "block", in: clips)!
+        model.seek(to: start + 2)
+        // Reordering moves the beat; the playhead stays two seconds into the take, not at source time 32 of the main video.
+        project.order = ["block", "hook", "adenosine", "crash", "genetics", "tolerance"]
+        model.load(media, takes: [take.id: media], clips: EditEngine.clips(for: project, style: Style()))
+        XCTAssertEqual(model.time, 2, accuracy: 0.05)
+        // Back to the original: the take is gone from the edit, so the playhead goes to the start of that beat.
+        project.activeTake = nil
+        model.load(media, takes: [take.id: media], clips: EditEngine.clips(for: project, style: Style()))
+        XCTAssertEqual(model.time, 0, accuracy: 0.05)
+        // Mid-beat in the original when the take comes back: the playhead goes to the take, not to the beat after it.
+        model.seek(to: 3)
+        project.activeTake = ["block": take.id]
+        model.load(media, takes: [take.id: media], clips: EditEngine.clips(for: project, style: Style()))
+        XCTAssertEqual(model.time, 0, accuracy: 0.05)
+        model.seek(toBeat: "hook")
+        XCTAssertEqual(model.time, EditEngine.editStart(ofBeat: "hook", in: model.clips)!, accuracy: 0.05)
+    }
+
+    /// Writes part of a video with its picture turned a quarter turn, the way a phone held the other way stores it.
+    private func writeTurned(_ media: LoadedMedia, from: Double, to: Double, at url: URL) async throws {
+        let composition = AVMutableComposition()
+        let range = CMTimeRange(start: CMTime(seconds: from, preferredTimescale: 600), end: CMTime(seconds: to, preferredTimescale: 600))
+        let video = try XCTUnwrap(composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid))
+        try video.insertTimeRange(range, of: media.videoTrack, at: .zero)
+        let natural = try await media.videoTrack.load(.naturalSize)
+        video.preferredTransform = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: natural.height, ty: 0)
+        if let source = media.audioTrack {
+            let audio = try XCTUnwrap(composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid))
+            try audio.insertTimeRange(range, of: source, at: .zero)
+        }
+        let session = try XCTUnwrap(AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough))
+        session.outputURL = url
+        session.outputFileType = .mov
+        await session.export()
+        XCTAssertEqual(session.status, .completed, session.error?.localizedDescription ?? "")
+    }
 }

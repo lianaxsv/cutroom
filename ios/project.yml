@@ -31,6 +31,8 @@ targets:
           - FunnelDisplay-Bold.ttf
         NSSpeechRecognitionUsageDescription: cutroom transcribes the speech in your video so you can edit it as text.
         NSPhotoLibraryAddUsageDescription: cutroom saves your exported video to Photos.
+        NSCameraUsageDescription: cutroom uses the camera when you record another take of a part of your video.
+        NSMicrophoneUsageDescription: cutroom records sound with the video when you record another take.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Light
