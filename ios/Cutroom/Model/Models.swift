@@ -54,6 +54,21 @@ struct Opener: Codable, Hashable {
     var duration: Double { end - start }
 }
 
+/// Another recording of one beat. It replaces the beat's own footage while it is the one in use.
+struct Take: Codable, Identifiable, Hashable {
+    var id: String
+    /// A file in Documents/Media, already fitted to the main video's frame.
+    var file: String
+    /// The part of the file that plays: the silence before the first word and after the last is left out.
+    var start: Double
+    var end: Double
+    /// What is said in it. Empty when it could not be transcribed.
+    var text: String
+    var created = Date()
+
+    var duration: Double { end - start }
+}
+
 struct Word: Codable, Hashable {
     var text: String
     var start: Double
@@ -97,8 +112,19 @@ struct Project: Codable, Identifiable, Hashable {
     var note: String?
     var isSample = false
     var exportedAt: Date?
+    /// Alternate takes per beat id. Optional so documents saved before takes existed still open.
+    var takes: [String: [Take]]? = nil
+    /// Beat id to the id of the take in use. A beat that is not listed plays its original footage.
+    var activeTake: [String: String]? = nil
 
     func beat(_ id: String) -> Beat? { beats.first { $0.id == id } }
+    func takes(for beatID: String) -> [Take] { takes?[beatID] ?? [] }
+    /// The take that replaces this beat's footage, or nil when the original plays.
+    func take(inUseFor beatID: String) -> Take? {
+        guard let id = activeTake?[beatID] else { return nil }
+        return takes(for: beatID).first { $0.id == id }
+    }
+    var allTakes: [Take] { (takes ?? [:]).values.flatMap { $0 } }
     var orderedBeats: [Beat] { order.compactMap { beat($0) } }
     var originalOrder: [String] { beats.map(\.id) }
     func rate(_ beatID: String) -> Double { pace[beatID] ?? 1 }

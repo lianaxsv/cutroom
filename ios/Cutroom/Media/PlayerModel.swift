@@ -19,6 +19,7 @@ final class PlayerModel {
     @ObservationIgnored var onTick: (() -> Void)?
     @ObservationIgnored private(set) var clips: [Clip] = []
     @ObservationIgnored private var media: LoadedMedia?
+    @ObservationIgnored private var takes: [String: LoadedMedia] = [:]
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var endObserver: NSObjectProtocol?
     @ObservationIgnored private var boundary: Any?
@@ -61,14 +62,21 @@ final class PlayerModel {
         EditEngine.sourceTime(forEdit: time, in: clips)?.time ?? 0
     }
 
+    /// Jumps to where a beat starts in the edit.
+    func seek(toBeat beatID: String) {
+        guard let start = EditEngine.editStart(ofBeat: beatID, in: clips) else { return }
+        seek(to: start)
+    }
+
     /// Loads a new edit. Keeps the playhead on the same moment of the source when that moment still exists.
-    func load(_ media: LoadedMedia, clips newClips: [Clip], keepPosition: Bool = true) {
+    func load(_ media: LoadedMedia, takes: [String: LoadedMedia] = [:], clips newClips: [Clip], keepPosition: Bool = true) {
         let wasPlaying = isPlaying
-        let anchor = keepPosition && isReady ? sourceTime : nil
+        let anchor = keepPosition && isReady ? EditEngine.sourceTime(forEdit: time, in: clips).map { (clip: clips[$0.index], time: $0.time) } : nil
         if isPreviewing { endPreview(restore: false) }
         self.media = media
+        self.takes = takes
         do {
-            let composition = try Composer.compose(media, clips: newClips)
+            let composition = try Composer.compose(media, takes: takes, clips: newClips)
             let item = AVPlayerItem(asset: composition)
             item.audioTimePitchAlgorithm = .timeDomain
             clips = newClips
@@ -78,7 +86,31 @@ final class PlayerModel {
             error = nil
             isReady = true
             var target = 0.0
-            if let anchor { target = min(EditEngine.nextEditTime(fromSource: anchor, in: newClips), max(0, duration - 0.05)) }
+            if let anchor {
+                // Inside another take, source times belong to that take's file: stay in the take if it still plays, else
+                // go to the start of its beat.
+                let found: Double
+                if let take = anchor.clip.take {
+                    var cursor = 0.0
+                    var inTake: Double?
+                    for clip in newClips {
+                        if clip.take == take, anchor.time >= clip.start - 0.0005, anchor.time < clip.end {
+                            inTake = cursor + max(0, anchor.time - clip.start) / clip.rate
+                            break
+                        }
+                        cursor += clip.duration
+                    }
+                    found = inTake ?? EditEngine.editStart(ofBeat: anchor.clip.beatID, in: newClips) ?? 0
+                } else if EditEngine.editTime(forSource: anchor.time, in: newClips) == nil,
+                          newClips.contains(where: { $0.beatID == anchor.clip.beatID && $0.take != nil }),
+                          let start = EditEngine.editStart(ofBeat: anchor.clip.beatID, in: newClips) {
+                    // The beat under the playhead now plays another take: start that take, not the beat after it.
+                    found = start
+                } else {
+                    found = EditEngine.nextEditTime(fromSource: anchor.time, in: newClips)
+                }
+                target = min(found, max(0, duration - 0.05))
+            }
             time = target
             player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             if wasPlaying { play() } else { isPlaying = false }

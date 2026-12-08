@@ -143,6 +143,8 @@ struct Thumb: View {
     var time: Double
     /// Fill the frame and crop, or show the whole frame on black.
     var fill = true
+    /// Rotation to show the frame through; see `Thumbnails.image`.
+    var turn: CGAffineTransform = .identity
     @State private var image: UIImage?
 
     var body: some View {
@@ -157,9 +159,9 @@ struct Thumb: View {
                 }
             }
             .clipped()
-        .task(id: "\(url?.path ?? "")@\(Int(time * 10))") {
+        .task(id: "\(url?.path ?? "")@\(Int(time * 10))/\(turn.a),\(turn.b)") {
             guard let url else { return }
-            image = await Thumbnails.shared.image(for: url, at: time)
+            image = await Thumbnails.shared.image(for: url, at: time, turn: turn)
         }
     }
 }

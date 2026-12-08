@@ -5,9 +5,9 @@ import UIKit
 
 /// Renders the edit to a real MP4, with captions burned in when asked.
 enum Exporter {
-    static func export(_ media: LoadedMedia, clips: [Clip], captions: [EditEngine.Cue], title: String,
+    static func export(_ media: LoadedMedia, takes: [String: LoadedMedia] = [:], clips: [Clip], captions: [EditEngine.Cue], title: String,
                        progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
-        let composition = try Composer.compose(media, clips: clips)
+        let composition = try Composer.compose(media, takes: takes, clips: clips)
         guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw MediaError.exportFailed("This device can’t encode the video.")
         }

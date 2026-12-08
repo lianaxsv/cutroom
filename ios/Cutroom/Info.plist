@@ -22,6 +22,10 @@
 	<string>1</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>cutroom uses the camera when you record another take of a part of your video.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>cutroom records sound with the video when you record another take.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>cutroom saves your exported video to Photos.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

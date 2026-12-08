@@ -19,12 +19,14 @@ struct LoadedMedia {
 enum MediaError: LocalizedError {
     case noVideoTrack
     case nothingToPlay
+    case missingTake
     case exportFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .noVideoTrack: return "This file has no video track."
         case .nothingToPlay: return "Every part of this video is cut. Restore something first."
+        case .missingTake: return "The video file for one of the takes is missing. Switch that beat back to the original."
         case .exportFailed(let reason): return "Export failed. \(reason)"
         }
     }
@@ -47,19 +49,26 @@ enum Composer {
                            displaySize: CGSize(width: abs(rect.width), height: abs(rect.height)))
     }
 
-    /// Builds the edit as a composition: clips in order, each at its beat's speed. The source file is only read.
-    static func compose(_ media: LoadedMedia, clips: [Clip]) throws -> AVMutableComposition {
+    /// Builds the edit as a composition: clips in order, each at its beat's speed. The source files are only read.
+    /// `takes` holds the loaded video of every alternate take a clip may play, by take id. Takes are stored already fitted
+    /// to the main video's frame, so they sit on the same track.
+    static func compose(_ media: LoadedMedia, takes: [String: LoadedMedia] = [:], clips: [Clip]) throws -> AVMutableComposition {
         let composition = AVMutableComposition()
         guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
             throw MediaError.noVideoTrack
         }
         video.preferredTransform = media.transform
-        let audio = media.audioTrack == nil ? nil : composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        let usedTakes = try Set(clips.compactMap(\.take)).map { id -> LoadedMedia in
+            guard let take = takes[id] else { throw MediaError.missingTake }
+            return take
+        }
+        let hasSound = media.audioTrack != nil || usedTakes.contains { $0.audioTrack != nil }
+        let audio = hasSound ? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) : nil
 
         // Join pieces that are continuous in the source so playback has no needless seams.
         var merged: [Clip] = []
         for clip in clips {
-            if let last = merged.last, abs(last.end - clip.start) < 0.001, abs(last.rate - clip.rate) < 0.001 {
+            if let last = merged.last, last.take == clip.take, abs(last.end - clip.start) < 0.001, abs(last.rate - clip.rate) < 0.001 {
                 merged[merged.count - 1].end = clip.end
             } else {
                 merged.append(clip)
@@ -68,12 +77,13 @@ enum Composer {
 
         var cursor = CMTime.zero
         for clip in merged {
+            let from = clip.take.flatMap { takes[$0] } ?? media
             let wanted = CMTimeRange(start: CMTime(seconds: clip.start, preferredTimescale: timescale),
                                      end: CMTime(seconds: clip.end, preferredTimescale: timescale))
-            let videoPart = wanted.intersection(media.videoRange)
+            let videoPart = wanted.intersection(from.videoRange)
             guard videoPart.duration > .zero else { continue }
-            try video.insertTimeRange(videoPart, of: media.videoTrack, at: cursor)
-            if let audio, let source = media.audioTrack, let range = media.audioRange {
+            try video.insertTimeRange(videoPart, of: from.videoTrack, at: cursor)
+            if let audio, let source = from.audioTrack, let range = from.audioRange {
                 let audioPart = videoPart.intersection(range)
                 if audioPart.duration > .zero {
                     try audio.insertTimeRange(audioPart, of: source, at: cursor + (audioPart.start - videoPart.start))
